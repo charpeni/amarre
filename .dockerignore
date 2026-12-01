@@ -154,6 +154,7 @@
 !packages/website/src/pages/favicon.ico.ts
 !packages/website/src/pages/favicon.svg.ts
 !packages/website/src/pages/index.astro
+!packages/website/src/pages/robots.txt.ts
 !packages/website/src/pages/licenses/[[]font].txt.ts
 !packages/website/src/scripts/example-picker.ts
 !packages/website/src/scripts/save-walkthrough.ts
