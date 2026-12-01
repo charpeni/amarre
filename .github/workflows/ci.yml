@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Oxlint
+            script: lint
+          - name: Oxfmt
+            script: format:check
+          - name: TypeScript
+            script: typecheck
+          - name: Tests (Node 22)
+            node: "22.23.4"
+            script: test
+          - name: Tests (Node 24)
+            script: test
+          - name: Website and docs
+            script: build:website
+          - name: npm package
+            script: package:cli
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js, pnpm, and dependencies
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@${{ matrix.node || '24.22.1' }}
+          cache: true
+          require-lockfile: true
+
+      - name: Run ${{ matrix.name }}
+        run: pnpm run ${{ matrix.script }}
