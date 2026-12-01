@@ -11,7 +11,7 @@
   --muted: #555f67;
   --line: #cbd0d3;
   --edge: clamp(24px, 4.6vw, 80px);
-  background-color: var(--wall);
+  background-color: var(--top-edge);
   color: var(--ink);
   font: 400 16px/1.6 var(--sans);
 }
@@ -36,23 +36,30 @@ body {
   background-color: inherit;
 }
 .page-surface {
+  --top-inset: env(safe-area-inset-top, 0px);
   position: relative;
   isolation: isolate;
   flex: 1;
   display: flow-root;
-  background: var(--wall);
+  padding-block-start: var(--top-inset);
+  background: linear-gradient(
+    to bottom,
+    var(--top-edge) var(--top-inset),
+    var(--wall) calc(var(--top-inset) + 32px)
+  );
 }
 .page-surface::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  inset: var(--top-inset) 0 auto;
   height: clamp(132px, 15vw, 216px);
   z-index: -1;
   pointer-events: none;
   background: var(--water-garden) center 8% / cover no-repeat;
   mask-image: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 0.72),
+    transparent,
+    rgb(0 0 0 / 0.72) 28px,
     rgb(0 0 0 / 0.38) 34%,
     rgb(0 0 0 / 0.1) 68%,
     transparent

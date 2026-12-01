@@ -4,12 +4,14 @@ import FontPreloads from '../components/FontPreloads.astro';
 import touchIcon from '@amarre/webapp/assets/phone-icon.png?url&no-inline';
 interface Props { title: string; description: string; }
 const { title, description } = Astro.props;
+const isLanding = Astro.url.pathname === '/';
+const topColor = isLanding ? '#c3cfdd' : '#f4f5f6';
 ---
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" style={`--top-edge: ${topColor}`}><head>
   <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-  <FontPreloads lightHeadline={Astro.url.pathname === '/'} />
-  <meta name="theme-color" content="#F4F5F6"/><meta name="description" content={description}/>
+  <FontPreloads lightHeadline={isLanding} />
+  <meta name="theme-color" content={topColor}/><meta name="description" content={description}/>
   <title>{title}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
   <link rel="apple-touch-icon" href={touchIcon}/>
   {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
@@ -38,12 +40,12 @@ const { title, description } = Astro.props;
 <script>
   const root = document.documentElement;
   const palette = getComputedStyle(root);
-  const wall = palette.getPropertyValue('--wall').trim();
-  const pond = palette.getPropertyValue('--pond-edge').trim();
   const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
+  const topColor = theme.content;
+  const pond = palette.getPropertyValue('--pond-edge').trim();
   const footer = document.querySelector<HTMLElement>('#footer')!;
   new IntersectionObserver(([entry]) => {
-    const color = entry.intersectionRatio >= 0.5 ? pond : wall;
+    const color = entry.intersectionRatio >= 0.5 ? pond : topColor;
     root.style.backgroundColor = color;
     theme.content = color;
   }, {threshold: [0, 0.5]}).observe(footer);
