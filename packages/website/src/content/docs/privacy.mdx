@@ -32,7 +32,13 @@ A collection export contains readable notes and source evidence. A database back
 
 ## Visiting amarre.link
 
-The public site and docs can be read without an account. The web host receives ordinary connection information, including the requested path and your IP address, to deliver the pages. The site includes no Amarre analytics script. Documentation search runs in your browser against a downloaded index. The docs can remember a theme preference, and the walkthrough can remember your example for the tab.
+The landing page and documentation are public. Cloudflare receives your IP address and the requested URL to serve them. We use the data we collect through InsightFlare only for our own website analytics. We do not sell that data.
+
+InsightFlare records the page URL (including query strings and fragments), the referring URL when available, time spent on the page, and links you follow to other sites. It also records browser and device details, language, time zone, approximate location, and page performance.
+
+We use InsightFlare’s **Weak** setting. To count visitors, it hashes your IP address and browser’s user-agent string with a salt that changes daily. It does not set an analytics cookie or save a persistent visitor ID in your browser. The self-hosted Amarre app does not load InsightFlare.
+
+Documentation search runs in your browser against a downloaded index. The docs can remember a theme preference, and the walkthrough can remember your example for the tab.
 
 When a sample X post scrolls into view, your browser contacts X to display the embed. X receives your IP address and the sample post ID. We request its do-not-track embed setting. The example uses public sample content and has no connection to your private collection. [X privacy policy](https://x.com/en/privacy)
 

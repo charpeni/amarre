@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import Docs from '../components/Docs';
+import InsightFlare from '../components/InsightFlare.astro';
 import FontPreloads from '../components/FontPreloads.astro';
 import { source } from '../lib/source';
 import '../styles/docs.css';
@@ -35,6 +36,7 @@ const tree = await source.serializePageTree(source.getPageTree());
       }
     </script>
     <FontPreloads />
+    <InsightFlare />
     <title>{page.data.title} · Amarre Docs</title>
     <meta name="description" content={page.data.description}/>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>

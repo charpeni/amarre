@@ -1,9 +1,11 @@
 ---
 import Public from '../layouts/Public.astro';
+import InsightFlare from '../components/InsightFlare.astro';
 import SaveWalkthrough from '../components/SaveWalkthrough.astro';
 import ExamplePicker from '../components/ExamplePicker.astro';
 ---
 <Public title="Amarre | A field guide for things you want to remember" description="Save posts on your computer or your own server with Amarre. Get a short AI summary, keep the original link and find a post again by a phrase or topic.">
+  <InsightFlare />
   <section class="intro wrap" id="top" aria-labelledby="headline">
     <h1 id="headline">What was that <ExamplePicker /> I wanted to remember?</h1>
     <div class="intro-copy">
