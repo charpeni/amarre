@@ -1,0 +1,3 @@
+name = "amarre"
+pages_build_output_dir = "./packages/website/dist"
+compatibility_date = "2026-12-01"

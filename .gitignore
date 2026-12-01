@@ -3,6 +3,7 @@ node_modules/
 .pnpm-store/
 dist/
 .astro/
+.wrangler/
 artifacts/
 /packages/website/public/downloads/
 coverage/
@@ -69,6 +70,8 @@ report.*.json
 !.env.template
 !.env.*.example
 .envrc
+.dev.vars
+.dev.vars.*
 .direnv/
 .npmrc
 .netrc
