@@ -43,7 +43,7 @@ pnpm build:app
 
 `packages/webapp` contains the browser app and `packages/server` contains the Hono backend and CLI. Run `pnpm dev` to preview the separate Astro website and docs in `packages/website`.
 
-To deploy the website on Cloudflare Pages, connect the `main` branch, run `pnpm build:website` from the repository root, and publish `packages/website/dist`. Set `PNPM_VERSION` to the version pinned in `package.json`.
+On Cloudflare Workers Builds, connect `main`, build with `pnpm build:website`, and deploy with `npx wrangler deploy` from the repository root. Enable preview builds for pull requests. [Website deployment config](wrangler.toml)
 
 For an npm release, run `pnpm package:cli` from a clean checkout to build `artifacts/amarre.tgz`. Add new files that need to ship to `.dockerignore`, which also lists the inputs for the release archives.
 

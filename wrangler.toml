@@ -1,3 +1,10 @@
 name = "amarre"
-pages_build_output_dir = "./packages/website/dist"
 compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = true
+previews = {}
+routes = [{ pattern = "amarre.link", custom_domain = true }]
+
+[assets]
+directory = "./packages/website/dist"
+not_found_handling = "404-page"
