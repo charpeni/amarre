@@ -1,7 +1,9 @@
 ---
-title: Summary settings
+title: Configure AI summaries and transcription
 description: Choose a model for summaries, decide where to transcribe audio and manage provider credentials.
 ---
+
+Amarre reads text in images and video frames on your computer or server. Built-in Qwen summarizes there, and local Whisper transcribes there. If you choose Ollama, Amarre sends the extracted text to the Ollama server you specify. An external summary provider receives excerpts from the post, which can include captions, transcripts and text you add. ElevenLabs receives the audio track only when you select it for transcription. Speech transcription is off by default.
 
 Pair your browser with the code from `pairing_code` on the computer running Amarre. On a new installation, choose how Amarre should summarize and classify posts, then whether to transcribe speech. Select **Finish setup** to save these choices for all paired devices. To change them later, open **Field guide menu → Summary settings**.
 
@@ -66,8 +68,6 @@ Speech transcription starts **Off**. You can use either transcriber with any sum
 
 - **Local · Whisper** transcribes audio on your server. Choose **Download Whisper** to install the 148 MB model, or use an existing copy.
 - **ElevenLabs · Scribe** sends the audio track to ElevenLabs using your speech-to-text API key. [ElevenLabs transcription and retention](https://elevenlabs.io/docs/api-reference/speech-to-text/convert)
-
-Amarre reads text in images and video frames on your server.
 
 ## Stored credentials
 
