@@ -1,0 +1,76 @@
+---
+title: Summary settings
+description: Choose a model for summaries, decide where to transcribe audio and manage provider credentials.
+---
+
+Pair your browser with the code from `pairing_code` on the computer running Amarre. On a new installation, choose how Amarre should summarize and classify posts, then whether to transcribe speech. Select **Finish setup** to save these choices for all paired devices. To change them later, open **Field guide menu → Summary settings**.
+
+<span id="who-summarizes-your-saves"></span>
+
+## Tools found on your computer
+
+When Amarre listens on loopback, the setup wizard and **Summary settings** check for Claude Code, Codex and OpenCode for the user running Amarre. A paired local browser can select a suggestion under **Found on this computer**. Claude Code suggests the Anthropic API, Codex offers ChatGPT or the OpenAI API, and OpenCode offers OpenCode Go if you have a Go key. Select the provider you actually use, then complete its normal connection flow.
+
+Detection checks command names on PATH and the presence of configuration files. It does not read their contents, run a CLI, import credentials or verify an active subscription. Saving the settings is what activates your choice. On a LAN or VPN listener, choose your provider manually.
+
+## Summary providers
+
+| Choice                   | How to connect                                                                                                                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local · Qwen             | Choose a Qwen size, then use its download button to install the weights or use an existing copy. Until then, Amarre saves excerpts from the post.                                                                                                     |
+| Ollama local             | Connect to your own Ollama server and select an installed text model.                                                                                                                                                                                 |
+| Anthropic API · Claude   | Enter a Claude Console API key. Check your plan’s API credit allowance and billing in Claude Console. [Anthropic billing](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan)          |
+| OpenAI API               | Enter an API key and a model that supports structured output through the Responses API.                                                                                                                                                               |
+| ChatGPT subscription     | Connect an eligible ChatGPT account, choose a model from your plan and allow background summaries. Amarre uses the Sign in with ChatGPT open-source preview. [OpenAI integration guide](https://developers.openai.com/siwc/token-sharing-open-source) |
+| Grok (xAI)               | Enter your xAI API key. Choose a Grok model that supports structured outputs. xAI bills your account for these summaries. [xAI structured outputs](https://docs.grok.com/developers/model-capabilities/text/structured-outputs)                       |
+| OpenCode Go subscription | Enter a Go key. The Go Decisions endpoint picks a passage from the post and a topic. Amarre quotes that passage in the summary. [OpenCode Go](https://opencode.ai/docs/console/go/)                                                                   |
+| Z.ai API · GLM           | Enter a funded general API key for GLM. Z.ai limits its separate GLM Coding Plan to supported coding tools. [Z.ai plan FAQ](https://docs.z.ai/devpack/faq)                                                                                            |
+
+Each summary provider starts with three suggestions. **Recommended** marks the first choice for short summaries and topic classification. Enter your key or choose **Check key and refresh models** to list models your account can access. Amarre keeps your saved or custom model. A successful check confirms catalog access. A specific model can still require additional permissions or credit.
+
+OpenCode Go publishes a public catalog. With a key, Amarre also checks your subscription using the read-only usage endpoint. These checks run on your server without sending post content or generating a summary. [OpenCode Go usage](https://opencode.ai/docs/go/#usage)
+
+For built-in Qwen, the 1.5B download is 1.12 GB, 7B is 4.68 GB, and 14B is 8.99 GB. Larger models need more memory and CPU time. Select the size and press its download button when you want the weights.
+
+When you use an AI provider for summaries, Amarre sends it text from the post. This can include a transcript, words read from images and text you added yourself. Usage counts against the account you connect. A change of provider applies to new saves and retries. Existing notes keep their summaries. On a retry, the selected provider also receives excerpts from evidence already saved with the entry, such as an earlier transcript when the video is unavailable.
+
+### Connect a local Ollama server
+
+Choose **Ollama local** and enter an address the Amarre server can reach, such as `http://192.168.1.10:11434`. If both run directly on the same host, use `http://127.0.0.1:11434`. Inside Docker, that address points to the Amarre container. Use the Ollama host’s LAN address or its service name on a shared Docker network.
+
+Select **Load installed models**, choose a text model and save. If the list is empty, install a model in Ollama and load the list again. Amarre sends text from each post to that Ollama server for its summary.
+
+### Connect a ChatGPT plan
+
+For an npm installation on this computer, stop Amarre and start it with `amarre --port 1455` or `npx amarre@latest --port 1455`. Keep the default loopback bind. Complete sign-in below and restart on your usual port afterwards.
+
+For a hosted installation, open an SSH tunnel to your Amarre server. For Docker on the default port, replace `user@server` with your SSH username and host.
+
+```sh
+ssh -N -L 127.0.0.1:1455:127.0.0.1:8765 user@server
+```
+
+If Amarre is bound or published to a private interface, replace the second `127.0.0.1` with that address. Leave SSH running while you sign in.
+
+1. Open `http://127.0.0.1:1455` in the browser on the computer where you’re signing in. Pair that browser with Amarre.
+2. Choose **ChatGPT subscription**, then **Continue with ChatGPT**. Sign in and review the consent screen on OpenAI’s site.
+3. Back in Amarre, choose a model, allow background summaries and save. On another paired device, choose **Refresh connection** to load the account’s models.
+
+Select **Disconnect ChatGPT account** to remove the local credentials and request revocation. If OpenAI is unreachable, Amarre tells you to review connected apps in ChatGPT. Choose another summary provider for future saves.
+
+<span id="who-transcribes-speech"></span>
+
+## Speech transcription
+
+Speech transcription starts **Off**. You can use either transcriber with any summary provider.
+
+- **Local · Whisper** transcribes audio on your server. Choose **Download Whisper** to install the 148 MB model, or use an existing copy.
+- **ElevenLabs · Scribe** sends the audio track to ElevenLabs using your speech-to-text API key. [ElevenLabs transcription and retention](https://elevenlabs.io/docs/api-reference/speech-to-text/convert)
+
+Amarre reads text in images and video frames on your server.
+
+## Stored credentials
+
+Amarre stores provider keys and OAuth credentials in private files in the collection volume. Paired browsers receive the settings and model names. To keep a saved key for the same provider, leave the field blank. To replace it, enter the new key.
+
+Switching to local Qwen removes the saved summary API key. Switching from ElevenLabs to Whisper removes the saved ElevenLabs key. Keep collection backups private and enter credentials over your trusted LAN or VPN.

@@ -1,0 +1,30 @@
+---
+title: Share from your phone
+description: Save a post from Android or iPhone using a link or the share menu.
+---
+
+## Pair your phone
+
+First [enable a private interface on your server](/self-host/#choose-who-can-connect) or [desktop](/docs/desktop/#connect-another-device). Connect to your LAN or private VPN and open Amarre’s address in your phone’s browser. Enter the [pairing code from your host](/self-host/#open-your-field-guide).
+
+To save a post now, tap **Share → Copy link** in Instagram or X. In Amarre, open **Field guide menu → Save a post**, paste the link and tap **Save post**.
+
+To save straight from the share menu, follow the steps for your phone below. Both shortcuts use the private inbox address under **Field guide menu → Share from your phone**. Anyone with that address and access to your network can submit posts.
+
+## Android share menu
+
+1. Install [HTTP Shortcuts](https://http-shortcuts.rmy.ch/). In **Global Variables**, create a variable named `post`. Under its advanced settings, enable **Allow Receiving Value from Share Dialog** and **JSON encode**. This keeps quotes and line breaks in shared captions intact.
+2. Create an HTTP shortcut named **Save to Amarre**. Set the method to **POST** and paste your private inbox address as the URL.
+3. Under **Request Body / Parameters**, choose **Custom Text** and set **Content-Type** to `application/json`. Enter `{"url":""}`. Place the cursor between the empty quotes and use the `{}` button to insert the `post` variable.
+4. From a post in Instagram or X, tap **Share** and choose **HTTP Shortcuts**. If it asks which shortcut to run, choose **Save to Amarre**.
+
+On Android 11 or later, turn on **Show as app shortcut on launcher** in **Trigger & Execution Settings** to make the shortcut available to Direct Share. [HTTP Shortcuts sharing guide](https://http-shortcuts.rmy.ch/advanced#share-text)
+
+## iPhone share sheet
+
+1. In Apple Shortcuts, create **Save to Amarre**. In Details, turn on **Show in Share Sheet** and accept **URLs** and **Text**.
+2. Add **Get Contents of URL**, paste your private inbox address and set **Method** to **POST**.
+3. Set **Request Body** to **JSON**. Add a **Text** field named `url` and choose **Shortcut Input** as its value.
+4. Open the share sheet on an Instagram or X post and tap **Save to Amarre**. Allow local network access if iOS asks.
+
+Once the link is queued, you can close the share menu. Open the field guide to follow the post’s progress.

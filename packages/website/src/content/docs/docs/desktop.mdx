@@ -1,0 +1,59 @@
+---
+title: Run on your computer
+description: Start Amarre with npm, pair your browser and save your first link on this computer.
+---
+
+## Start Amarre
+
+With Node.js 22.23.4 or newer installed, open a terminal and run Amarre from npm.
+
+```sh
+npx amarre@latest
+```
+
+Keep the terminal open while you use Amarre. If you use it regularly, install the command globally and start it by name.
+
+```sh
+npm install --global amarre
+amarre
+```
+
+## Save your first link
+
+Open `http://127.0.0.1:8765/` on the same computer. The terminal prints the path to `pairing_code`. Open that file, enter its code in your browser and choose how Amarre should summarize your saves.
+
+If Amarre detects Claude Code, Codex or OpenCode, the wizard offers the corresponding provider settings. Choose one to connect with your own key or account, or select another provider. An existing Ollama installation also works. [Summary settings](/docs/summary-settings/)
+
+Copy a public Instagram or X link. In **Field guide menu → Save a post**, paste it and choose **Save post**. Open the entry to read the summary, or follow a topic on the knowledge map.
+
+## Keep your collection
+
+Press **Ctrl+C** to stop. Run the command again to reopen your collection. The npm package and global command share these per-user locations. The `collection` folder holds your notes and settings. The `engine` folder holds downloaded models.
+
+| System  | Default location                                     |
+| ------- | ---------------------------------------------------- |
+| macOS   | `~/Library/Application Support/Amarre/`              |
+| Windows | `%LOCALAPPDATA%\Amarre\`                             |
+| Linux   | `$XDG_DATA_HOME/amarre/` or `~/.local/share/amarre/` |
+
+Set `AMARRE_DATA` or `AMARRE_ENGINE` to use existing collection or engine directories. Keep the same browser address to retain access to browser-local notes.
+
+## Local AI and speech
+
+Ollama and API providers can summarize captions and pasted text as soon as you connect them. For video frames and audio, install FFmpeg and ffprobe on the host. English image text recognition comes with Amarre.
+
+For built-in Qwen, install [llama.cpp b5046](https://github.com/ggml-org/llama.cpp/releases/tag/b5046) with its `llama-cli` executable. For local speech, install [whisper.cpp v1.7.5](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.7.5) with `whisper-cli`. These are the versions used in the Docker image. Put each executable and its required libraries on the host’s PATH or in the Amarre `engine/bin` folder. On Windows, use the corresponding `.exe` files. Restart Amarre after changing PATH.
+
+Reopen **Summary settings** and download the weights for the model you want. The wizard checks for its executable before offering the download. A running Docker installation already includes both executables. [Model and speech options](/docs/summary-settings/)
+
+## Connect another device
+
+By default, only this computer can reach Amarre. To connect from your phone on a trusted home network, stop Amarre and run the globally installed command in your terminal.
+
+```sh
+amarre --bind 0.0.0.0
+```
+
+If you use npx, run `npx amarre@latest --bind 0.0.0.0`. On your phone, open `http://<your-computer-LAN-IP>:8765/` using the IP address shown in your computer’s network settings, then pair the browser.
+
+`0.0.0.0` listens on every IPv4 interface. Use it only when all reachable networks are trusted and port 8765 is closed to the internet. On a VPS, bind to the private VPN address. [Self-host Amarre on a server](/self-host/).

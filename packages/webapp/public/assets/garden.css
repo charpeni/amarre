@@ -1,0 +1,298 @@
+:root.field-home {
+  --garden-waterline: #88989a;
+  background-color: var(--garden-waterline);
+}
+:root:not(.field-home) #main > .garden[aria-hidden="true"] {
+  display: none;
+}
+.garden {
+  --garden-ink: #1c2420;
+  --garden-muted: #3e4949;
+  --garden-mist: 233 239 239;
+  --garden-edge: clamp(24px, 4vw, 64px);
+  --garden-left: max(var(--garden-edge), env(safe-area-inset-left));
+  --garden-right: max(var(--garden-edge), env(safe-area-inset-right));
+  --painting-position: 50% 56%;
+  --garden-wash: linear-gradient(
+    to right,
+    rgb(var(--garden-mist) / 0.96),
+    rgb(var(--garden-mist) / 0.91) min(440px, 45%),
+    transparent min(840px, 85%)
+  );
+  --footer-gap: 20px;
+  --footer-inset: calc(var(--footer-gap) + env(safe-area-inset-bottom, 0px));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 100vh;
+  min-height: var(--garden-height, 100dvh);
+  padding: max(16px, env(safe-area-inset-top)) var(--garden-right) 0 var(--garden-left);
+  color: var(--garden-ink);
+  font: 400 17px/1.48 var(--sans);
+}
+.garden,
+.garden * {
+  box-sizing: border-box;
+}
+.garden::before,
+.garden::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  z-index: -1;
+}
+.garden::before {
+  inset: 0 0 auto;
+  height: 100vh;
+  height: var(--painting-height, 100lvh);
+  background:
+    var(--garden-wash),
+    #bdcaca url("./water-garden.webp") var(--painting-position) / cover no-repeat;
+}
+.garden::after {
+  inset: auto auto 0 0;
+  width: min(100%, 600px);
+  height: 116px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 56%);
+  background: radial-gradient(
+    ellipse at 8% 110%,
+    rgb(var(--garden-mist) / 0.95) 8%,
+    rgb(var(--garden-mist) / 0.7) 47%,
+    transparent 75%
+  );
+}
+.garden [hidden] {
+  display: none !important;
+}
+.garden h1,
+.garden h2,
+.garden p {
+  margin: 0;
+}
+.garden button,
+.garden input,
+.garden select {
+  font: inherit;
+  color: inherit;
+}
+.garden button {
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.garden :is(a, button, summary, select, input):focus-visible {
+  outline: 2px solid var(--garden-ink);
+  outline-offset: 3px;
+}
+.garden :is(a, .garden-link) {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.garden-head,
+.garden-scroll,
+.garden-foot,
+.garden-intro {
+  width: min(100%, 420px);
+}
+.garden-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  min-height: 44px;
+  gap: 16px;
+}
+.garden .garden-more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+}
+.garden-intro {
+  margin: 16px 0 8px;
+}
+.garden-scroll {
+  padding: 8px 4px 4px;
+  margin: 12px 0 0 -4px;
+}
+.garden-group + .garden-group {
+  margin-top: 26px;
+}
+.garden .garden-date,
+.garden .garden-meta {
+  display: block;
+  font: 500 13px/1.4 var(--sans);
+  color: var(--garden-muted);
+}
+.garden .garden-date {
+  margin-bottom: 4px;
+}
+.garden .garden-row {
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  min-height: 56px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 6px 0;
+}
+.garden-title {
+  font: 400 21px/1.25 var(--display);
+  letter-spacing: -0.012em;
+}
+.garden-row:hover .garden-title,
+.garden-row:focus-visible .garden-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.garden .garden-meta {
+  font-weight: 400;
+}
+.garden .garden-message {
+  max-width: 34ch;
+  margin-bottom: 12px;
+}
+.garden .garden-foot {
+  position: sticky;
+  bottom: max(0px, calc(100dvh - var(--garden-height, 100dvh)));
+  align-self: stretch;
+  width: auto;
+  margin-inline: calc(0px - var(--garden-left)) calc(0px - var(--garden-right));
+  margin-top: auto;
+  flex: none;
+  padding: 12px var(--garden-right) var(--footer-inset) var(--garden-left);
+}
+.garden:has(.garden-row) .garden-foot::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(to right, rgb(var(--garden-mist)) min(470px, 95%), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 12px);
+  pointer-events: none;
+}
+/* Carry the painting into Safari’s bottom inset using the same color as the page canvas. */
+.garden-foot::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--footer-inset);
+  background: linear-gradient(to bottom, transparent, var(--garden-waterline) var(--footer-gap));
+  pointer-events: none;
+}
+.garden-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+garden-search {
+  display: block;
+  color: var(--garden-ink);
+}
+.garden .search-invitation {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 12px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.garden .search-invitation:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.search-edit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 370px;
+}
+.search-edit label {
+  flex: 1;
+  min-width: 0;
+}
+.garden .search-edit input {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: none;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  font-size: 17px;
+  appearance: none;
+}
+.garden .search-edit input:focus-visible {
+  outline: 0;
+  box-shadow: 0 1px currentColor;
+}
+.search-edit input::placeholder {
+  color: var(--garden-muted);
+  opacity: 1;
+}
+.garden .search-cancel {
+  font-size: 14px;
+  min-height: 44px;
+  min-width: 48px;
+}
+.garden:has(.search-edit:not([hidden]))::after {
+  background: radial-gradient(
+    ellipse at 20% 100%,
+    rgb(var(--garden-mist)) 24%,
+    rgb(var(--garden-mist) / 0.93) 56%,
+    transparent 83%
+  );
+}
+@media (max-width: 640px) {
+  .garden {
+    --painting-position: 80% 100%;
+    --garden-wash: linear-gradient(
+      to bottom,
+      rgb(var(--garden-mist) / 0.95),
+      rgb(var(--garden-mist) / 0.9) 42%,
+      rgb(var(--garden-mist) / 0.84) 63%,
+      transparent 82%
+    );
+  }
+  .garden:has(.search-edit:not([hidden]))::after {
+    width: 100%;
+    background: linear-gradient(
+      to top,
+      rgb(var(--garden-mist) / 0.98) 0%,
+      rgb(var(--garden-mist) / 0.94) 45%,
+      transparent
+    );
+  }
+}
+@media (max-height: 490px) {
+  .garden {
+    --footer-gap: 4px;
+    padding-top: max(4px, env(safe-area-inset-top));
+    --garden-wash: linear-gradient(
+      to right,
+      rgb(var(--garden-mist) / 0.96),
+      rgb(var(--garden-mist) / 0.9) 65%,
+      rgb(var(--garden-mist) / 0.5)
+    );
+  }
+  .garden-scroll {
+    margin-top: 2px;
+  }
+  .garden .garden-foot {
+    padding-top: 2px;
+  }
+}

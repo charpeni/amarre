@@ -1,0 +1,41 @@
+---
+title: Privacy policy
+description: Where Amarre keeps your collection, who receives a post when you save it, and what happens when you visit amarre.link.
+---
+
+Last updated December 1, 2026.
+
+Amarre runs on your computer or on a server you choose. Your browser and CLI work with that collection. The Amarre project operates the public website at amarre.link. Saving a post does not send it to that website or to the project maintainers.
+
+## When you save a post
+
+Your Amarre server requests the post and its available media from Instagram or X and their media hosts. Those services can see which post was requested and the IP address making the request. This happens even when you choose local AI.
+
+Your server keeps the original link, author when available, pasted text, transcripts, text read from images, generated notes and your edits in its SQLite collection. Amarre removes temporary media when processing finishes. An interrupted server can leave files in the engine’s `tmp` directory. People with access to the host or its backups may be able to read the collection.
+
+A paired browser uses a session cookie to reach your server. Notes written as browser-only notes and review progress use browser storage. The app does not send usage analytics or crash reports to the Amarre project.
+
+## Summaries and speech
+
+- **Local Qwen, Whisper and image text recognition** run on the Amarre host. Downloading a model contacts its distributor. After installation, these tools process the content on the host.
+- **Ollama** receives the summary input at the server address you configure. That can be another machine on your network.
+- **An external summary provider** receives instructions and excerpts of the evidence, which can include captions, pasted text, transcripts and text from images. Reprocessing can send previously saved evidence to the provider selected at the time of the retry.
+- **ElevenLabs** receives the audio when you choose its transcription service. You can turn speech off or select local Whisper independently of the summary provider.
+
+Provider keys and sign-in tokens are stored in private files on your host. Model lookups and account checks contact the selected provider. When local setup suggests an installed CLI, it checks filenames and paths without reading that CLI’s credentials. Each external provider applies its own terms and retention settings to the data it receives. [Provider and speech settings](/docs/summary-settings/)
+
+## Copies, access and deletion
+
+Pairing gives a device access to the shared collection. You can revoke a browser or vault and rotate a private inbox address under **Paired devices**. Obsidian sync writes notes into the vault you connect. A vault sync service or backup service you enable may receive its own copy.
+
+A collection export contains readable notes and source evidence. A database backup also contains pairing information. You control where those files go and how long you keep them. Individual server entries currently stay in the collection. To remove an entire installation’s collection, stop Amarre and remove its data directory or collection volume. Clear site data on each browser to remove browser-only notes. Exports, vault files, backups and copies held by providers have their own lifetimes. [Data locations](/docs/desktop/#keep-your-collection) · [Backups and device access](/docs/operations/)
+
+## Visiting amarre.link
+
+The public site and docs can be read without an account. The web host receives ordinary connection information, including the requested path and your IP address, to deliver the pages. The site includes no Amarre analytics script. Documentation search runs in your browser against a downloaded index. The docs can remember a theme preference, and the walkthrough can remember your example for the tab.
+
+When a sample X post scrolls into view, your browser contacts X to display the embed. X receives your IP address and the sample post ID. We request its do-not-track embed setting. The example uses public sample content and has no connection to your private collection. [X privacy policy](https://x.com/en/privacy)
+
+## Questions and changes
+
+For a question about this policy, contact the maintainers through the public repository. Keep private posts, exports and credentials out of public issues. For a collection hosted by someone else, contact that host’s administrator about access or deletion. We’ll update the date above when this policy changes. [Amarre on GitHub](https://github.com/charpeni/amarre)

@@ -1,0 +1,104 @@
+---
+import { postUrl, type SaveExample } from '../data/save-examples';
+const { example } = Astro.props as { example: SaveExample };
+const { video, draft } = example;
+const phases = [
+  {key: 'parse', label: 'Post', title: 'Parsing the post', duration: 1500},
+  ...(video ? [
+    {key: 'audio', label: 'Audio', title: 'Listening for speech', duration: 1800},
+    {key: 'frames', label: 'Frames', title: 'Reading on-screen text', duration: 1800},
+  ] : []),
+  {key: 'draft', label: 'Draft', title: 'Writing a short summary', duration: 2300},
+  {key: 'save', label: 'Save', title: 'Saving your note', duration: 1600},
+];
+const phrases = draft.summary.match(/(?:\S+\s*){1,4}/g) ?? [draft.summary];
+---
+<div class="import-head">Import <span>·</span> @{example.handle}</div>
+<div class="phase-list" role="group" aria-label="Import steps">
+  {phases.map(({key,label}) => <button type="button" data-seek={key} aria-controls={`${example.word}-${key}`}>{label}</button>)}
+</div>
+<div class="panels">
+  {phases.map(({key,title,duration}) => <section class="phase" id={`${example.word}-${key}`} data-phase={key} data-duration={duration} aria-label={title}>
+    <h3>{title}</h3>
+    {key === 'parse' && <>
+      <div class="scan quote"><small>Post text</small><blockquote>“{example.evidence}”</blockquote></div>
+      <p class="output"><span>@{example.handle}</span> · {video ? `Text and ${video.seconds}s video` : 'Text post'}</p>
+    </>}
+    {key === 'audio' && video && <>
+      <div class="wave" aria-hidden="true">
+        {video.levels.map(level => <i style={{height: Math.max(4,level)+'%'}}></i>)}
+      </div>
+      <div class="output"><small>Local Whisper transcript</small><samp>{video.transcript}</samp></div>
+      <p class="explain">Whisper picked up music in this clip. The words are on screen.</p>
+    </>}
+    {key === 'frames' && video && <>
+      <div class="scan quote"><small>On-screen text · OCR result</small><samp>{video.frameText}</samp></div>
+      <p class="explain">Amarre saves the words it can read alongside the transcript.</p>
+    </>}
+    {key === 'draft' && <>
+      <div class="paper"><small>Local Qwen draft</small><strong>{draft.title}</strong>
+        <p>{phrases.map((phrase,i) => <span class="phrase" style={{animationDelay: 100 + i * 85 + 'ms'}}>{phrase}</span>)}</p>
+      </div>
+      <details>
+        <summary>Compare the edited note</summary>
+        <strong>{example.title}</strong><p>{example.takeaway}</p><a href={postUrl(example)}>Original post on X ↗</a>
+      </details>
+    </>}
+    {key === 'save' && <div class="library">
+      <div class="file"><small>Field note</small><strong>{draft.title}</strong><a href={postUrl(example)}>Source · @{example.handle} ↗</a></div>
+      <div class="filed"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 8 4 4 8-9" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> Saved to your library</div>
+    </div>}
+  </section>)}
+</div>
+<style>
+  .import-head {font-size:14px;color:#495b62}
+  .import-head span {padding-inline:3px}
+  .phase-list {display:none;gap:2px 7px;flex-wrap:wrap;border-bottom:1px solid #c5ced0;margin:1px 0 16px}
+  :global(.enhanced) .phase-list {display:flex}
+  .phase-list button {background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 2px;min-height:35px;color:#52656a;font:400 14px/1 var(--sans)}
+  .phase-list [aria-pressed=true] {border-color:#315d60;color:#203036}
+  :global(.walkthrough:not(.enhanced)) .phase+.phase {margin-top:22px}
+  :global(.enhanced) .panels {display:grid;grid-template-areas:"phase"}
+  :global(.enhanced) .phase {grid-area:phase;min-width:0;margin:0;align-self:start}
+  :global(.enhanced) .phase[hidden] {display:block;visibility:hidden;pointer-events:none}
+  .phase h3 {margin:0;font:400 clamp(26px,2.35vw,36px)/1.08 var(--display);letter-spacing:-.024em;text-wrap:balance}
+  .phase p,.phase blockquote {margin:0;font-size:16px;line-height:1.35}
+  .phase small {display:block;color:#52656a;font-size:14px;line-height:1.35}
+  .phase strong {display:block;font:600 17px/1.25 var(--sans);margin:4px 0}
+  .scan,.wave {position:relative;overflow:hidden}
+  .quote,.paper,.file {padding:10px 13px;background:#ebf0ef;border-left:2px solid #638184}
+  .quote,.wave,.library,.paper {margin-top:15px}
+  .quote blockquote {margin-top:3px}
+  .phase .output {margin-top:11px}
+  .output span,.filed {color:#315d60}
+  .wave {height:40px;display:flex;align-items:center;gap:3px;padding:3px 1px}
+  .wave i {flex:1;max-width:6px;background:#658184}
+  .wave::after,.scan::after {content:"";position:absolute;inset:0;opacity:0;pointer-events:none}
+  .wave::after {background:#f7f8f7;border-left:2px solid #315d60}
+  .scan::after {height:30%;border-bottom:1px solid #547b80;background:linear-gradient(transparent,#a9c8ca50)}
+  .phase .explain {margin-top:6px;color:#37474d}
+  .paper {background:transparent;border:0;border-block:1px solid #c5ced0;padding:10px 0}
+  details {margin-top:9px;font-size:14px}
+  summary {cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
+  details p {margin:6px 0}
+  .file a,details a {font-size:14px}
+  .library {overflow:hidden}
+  .file {margin:0 8px}
+  .filed {position:relative;display:flex;align-items:center;gap:6px;padding:7px 8px 0;background:#f7f8f7;border-top:1px solid #8ba2a3;font-size:15px}
+  @media(prefers-reduced-motion:no-preference) {
+    :global(.animate) .phase:not([hidden]) .scan::after {animation:scan 650ms ease-in-out 90ms both}
+    :global(.animate) .phase:not([hidden]) .wave::after {animation:listen 750ms linear both}
+    :global(.animate) .phase:not([hidden]) .output {animation:ink 200ms ease-out 600ms both}
+    :global(.animate) .phase:not([hidden]) .phrase {animation:ink 180ms ease-out both}
+    :global(.animate) .phase:not([hidden]) .file {animation:file-note 400ms cubic-bezier(.23,1,.32,1) both}
+    :global(.animate) .phase:not([hidden]) .filed {animation:ink 180ms ease-out 350ms both}
+    :global(.animate) .phase:not([hidden]) .filed path {stroke-dasharray:1;animation:check 240ms ease-out 500ms both}
+    :global(.enhanced:not(.playing) .animate) .phase:not([hidden]) *,
+    :global(.enhanced:not(.playing) .animate) .phase:not([hidden]) *::after {animation-play-state:paused}
+    @keyframes scan {0% {transform:translateY(-100%);opacity:0} 20% {opacity:1} 90% {opacity:1} 100% {transform:translateY(335%);opacity:0}}
+    @keyframes listen {from {transform:translateX(0);opacity:.9} to {transform:translateX(101%);opacity:.9}}
+    @keyframes ink {from {opacity:0} to {opacity:1}}
+    @keyframes file-note {from {transform:translateY(-12px);opacity:0} to {transform:none;opacity:1}}
+    @keyframes check {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+  }
+</style>

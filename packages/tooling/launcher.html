@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open Amarre</title>
+  <style>
+    body {
+      max-width: 28rem;
+      margin: 12vh auto;
+      padding: 24px;
+      color: #243433;
+      background: #edf1ef;
+      font: 18px/1.5 system-ui;
+    }
+    h1 {
+      font: normal 38px Georgia;
+    }
+    label {
+      display: block;
+    }
+    input,
+    button {
+      font: inherit;
+      padding: 8px;
+      margin: 6px 0;
+    }
+  </style>
+  <h1>Open Amarre</h1>
+  <p>Connect to your Amarre server over your LAN or VPN to pair this device.</p>
+  <form>
+    <label
+      >Server address
+      <input name="server" type="url" required placeholder="http://192.168.1.10:8765" /></label
+    ><button>Open server</button>
+  </form>
+  <script>
+    document.querySelector("form").onsubmit = (event) => {
+      event.preventDefault();
+      const input = event.target.elements.server;
+      const url = new URL(input.value);
+      if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password)
+        location.assign(url.origin);
+      else {
+        input.setCustomValidity("Enter an HTTP or HTTPS server address.");
+        input.reportValidity();
+      }
+    };
+    document.querySelector("input").oninput = (event) => event.target.setCustomValidity("");
+  </script>
+</html>

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="./assets/source-sans-3-latin-wght-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="./assets/spectral-latin-400-normal.woff2"
+      crossorigin
+    />
+    <link rel="preload" as="image" href="./assets/water-garden.webp" />
+    <meta name="theme-color" content="#e9efef" />
+    <title>Set up Amarre</title>
+    <link rel="icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/wordmark.css" />
+    <link rel="stylesheet" href="/access.css" />
+    <link rel="stylesheet" href="./picker.css" />
+    <script type="module" blocking="render" src="./setup.js"></script>
+  </head>
+  <body>
+    <main class="access">
+      <div class="sheet">
+        <header class="amarre-wordmark">Amarre</header>
+        <p id="step" aria-live="polite"></p>
+        <h1 id="title" tabindex="-1">Set up Amarre</h1>
+        <form id="preferences" hidden>
+          <section id="summary">
+            <fieldset id="summary-mode">
+              <legend>Summary source</legend>
+              <label
+                ><input type="radio" name="mode" value="local" /><span
+                  >Local<small>Run Qwen on this Amarre server.</small></span
+                ></label
+              >
+              <label
+                ><input type="radio" name="mode" value="ollama" /><span
+                  >Ollama local<small>Use a model installed on your own Ollama server.</small></span
+                ></label
+              >
+              <label
+                ><input type="radio" name="mode" value="hosted" /><span
+                  >AI providers<small
+                    >Anthropic (Claude), OpenAI API, ChatGPT subscription, Grok (xAI), OpenCode Go,
+                    and Z.ai (GLM).</small
+                  ></span
+                ></label
+              >
+            </fieldset>
+            <section id="detected-tools" aria-labelledby="detected-title" hidden>
+              <h2 id="detected-title">Found on this computer</h2>
+              <p class="hint">
+                Choose a provider to connect in Amarre. Your CLI credentials stay with the CLI.
+              </p>
+              <div data-tool="claude" hidden>
+                <strong>Claude Code</strong
+                ><button type="button" class="link" data-suggest="anthropic">
+                  Set up Anthropic API
+                </button>
+              </div>
+              <div data-tool="codex" hidden>
+                <strong>Codex</strong
+                ><button type="button" class="link" data-suggest="chatgpt">Connect ChatGPT</button
+                ><button type="button" class="link" data-suggest="openai">Set up OpenAI API</button>
+              </div>
+              <div data-tool="opencode" hidden>
+                <strong>OpenCode</strong
+                ><button type="button" class="link" data-suggest="opencode-go">
+                  Set up OpenCode Go with a Go key
+                </button>
+              </div>
+            </section>
+            <div id="hosted-fields" hidden>
+              <label for="provider-trigger">AI provider</label>
+              <amarre-picker id="provider">
+                <span data-value="">Choose a provider</span>
+                <span data-value="anthropic">Anthropic API · Claude</span>
+                <span data-value="openai">OpenAI API</span>
+                <span data-value="chatgpt">ChatGPT subscription</span>
+                <span data-value="xai">Grok (xAI)</span>
+                <span data-value="opencode-go">OpenCode Go subscription</span>
+                <span data-value="glm">Z.ai API · GLM</span>
+              </amarre-picker>
+            </div>
+            <div id="ollama-fields" hidden>
+              <label for="ollama-url">Ollama server address</label>
+              <input
+                id="ollama-url"
+                inputmode="url"
+                placeholder="http://192.168.1.10:11434"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+              <p class="hint">Use an address reachable from the Amarre server.</p>
+              <button class="link" type="button" id="load-ollama">Load installed models</button>
+              <label for="ollama-model-trigger">Installed model</label>
+              <amarre-picker
+                id="ollama-model"
+                placeholder="Load installed models"
+                disabled
+              ></amarre-picker>
+              <p class="hint" id="ollama-suggestions"></p>
+              <p class="hint" role="status" id="ollama-status"></p>
+            </div>
+            <p id="summary-hint"></p>
+            <div id="local-fields" hidden>
+              <label for="local-model-trigger">Summary model</label>
+              <amarre-picker id="local-model"></amarre-picker>
+              <p class="hint" role="status" id="summary-status"></p>
+              <a
+                class="link"
+                id="summary-runtime-help"
+                href="/about/docs/desktop/#local-ai-and-speech"
+                target="_blank"
+                rel="noreferrer"
+                hidden
+                >Local runtime setup</a
+              >
+              <button class="link" type="button" id="download-summary">
+                Download Qwen · 1.12 GB
+              </button>
+            </div>
+            <div id="api-fields" hidden>
+              <label for="model-choice-trigger">Summary model</label>
+              <amarre-picker id="model-choice"></amarre-picker>
+              <div id="custom-model-field" hidden>
+                <label for="model">Custom model ID</label>
+                <input
+                  id="model"
+                  maxlength="128"
+                  autocapitalize="none"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <label for="key">Provider API key</label
+              ><input id="key" type="password" maxlength="1024" autocomplete="new-password" />
+              <p class="hint" id="key-hint"></p>
+              <button type="button" class="link" id="refresh-models">
+                Check key and refresh models
+              </button>
+              <p class="hint" role="status" id="model-status"></p>
+            </div>
+            <div id="plan-fields" hidden>
+              <p id="connection"></p>
+              <p class="hint" id="plan-suggestions"></p>
+              <div id="accounts" hidden>
+                <label for="account-trigger">Sign in with</label
+                ><amarre-picker id="account"></amarre-picker>
+              </div>
+              <button class="link" type="button" id="connect">Continue with ChatGPT</button>
+              <div id="tunnel" hidden>
+                <p>
+                  For a desktop installation, stop Amarre and start the same command again with
+                  <code>--port 1455</code>. For a hosted installation, forward the sign-in callback
+                  with SSH. Replace the SSH user, server address and app port as needed.
+                </p>
+                <code>ssh -N -L 127.0.0.1:1455:127.0.0.1:8765 user@server</code>
+                <p>
+                  Open <strong>http://127.0.0.1:1455</strong> on that computer, pair it, and select
+                  ChatGPT. For a private interface binding, use that address in place of the second
+                  127.0.0.1.
+                </p>
+              </div>
+              <button class="link" type="button" id="refresh-plan">Refresh connection</button>
+              <label for="plan-model-trigger">Plan model</label
+              ><amarre-picker id="plan-model" placeholder="Choose a plan model"></amarre-picker>
+              <label class="check"
+                ><input type="checkbox" id="consent" />Allow Amarre to use my ChatGPT plan to
+                summarize new saves and retries in the background.</label
+              >
+              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer"
+                >Manage ChatGPT plan usage</a
+              >
+            </div>
+          </section>
+          <section id="transcription" hidden>
+            <label for="speech-trigger">Transcribe speech with</label
+            ><amarre-picker id="speech">
+              <span data-value="off">Off · skip speech transcription</span>
+              <span data-value="whisper">Local · Whisper</span>
+              <span data-value="elevenlabs">ElevenLabs · Scribe</span>
+            </amarre-picker>
+            <p id="speech-hint"></p>
+            <div id="whisper-fields" hidden>
+              <p class="hint" role="status" id="speech-status"></p>
+              <a
+                class="link"
+                id="speech-runtime-help"
+                href="/about/docs/desktop/#local-ai-and-speech"
+                target="_blank"
+                rel="noreferrer"
+                hidden
+                >Local runtime setup</a
+              >
+              <button class="link" type="button" id="download-speech">
+                Download Whisper · 148 MB
+              </button>
+            </div>
+            <div id="speech-fields" hidden>
+              <label for="speech-key">ElevenLabs API key</label
+              ><input
+                id="speech-key"
+                type="password"
+                autocomplete="new-password"
+                maxlength="1024"
+              />
+              <p class="hint" id="speech-key-hint"></p>
+            </div>
+          </section>
+          <p id="error" role="alert"></p>
+          <div class="actions">
+            <button type="submit" class="primary" id="next">Continue</button
+            ><button class="link" type="button" id="back" hidden>Back</button
+            ><a id="cancel" href="/" hidden>Cancel</a>
+          </div>
+        </form>
+        <p id="loading" role="status">Loading settings…</p>
+        <button class="link" type="button" id="retry" hidden>Try again</button>
+        <button class="link" type="button" id="disconnect" hidden>
+          Disconnect ChatGPT account
+        </button>
+      </div>
+    </main>
+    <!--initial-state-->
+  </body>
+</html>

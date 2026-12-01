@@ -1,0 +1,72 @@
+---
+import { postUrl, type SaveExample } from '../data/save-examples';
+const { example } = Astro.props as { example: SaveExample };
+const url = postUrl(example);
+---
+<amarre-x-post data-post-id={example.postId}>
+  <div class="native-post"></div>
+  <div class="post-fallback">
+    <div class="author"><a href={url}>{example.author}</a><span>@{example.handle}</span></div>
+    {example.excerpt && <small>Source excerpt</small>}
+    <blockquote cite={url} lang={example.lang || 'en'}>{example.postText}</blockquote>
+  </div>
+  <a class="permalink" href={url}>View original on X ↗</a>
+</amarre-x-post>
+
+<script>
+  type Widgets = {createTweet: (id: string, parent: HTMLElement, options: object) => Promise<HTMLElement | undefined>};
+  type Twitter = {widgets?: Widgets; ready?: (fn: (api: {widgets: Widgets}) => void) => void};
+  let widgetLibrary: Promise<Widgets> | undefined;
+  function loadWidgets() {
+    if (!widgetLibrary) widgetLibrary = new Promise<Widgets>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://platform.twitter.com/widgets.js';
+      script.async = true;
+      script.referrerPolicy = 'no-referrer';
+      script.onerror = () => reject(new Error('X embed unavailable'));
+      script.onload = () => {
+        const api = (window as Window & {twttr?: Twitter}).twttr;
+        if (api?.widgets) resolve(api.widgets);
+        else if (api?.ready) api.ready(ready => resolve(ready.widgets));
+        else reject(new Error('X embed unavailable'));
+      };
+      document.head.append(script);
+    });
+    return widgetLibrary;
+  }
+  class AmarreXPost extends HTMLElement {
+    connectedCallback() {
+      if (!('IntersectionObserver' in window)) return;
+      // Inactive examples stay hidden and make no requests to X.
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) { observer.disconnect(); this.renderPost(); }
+      });
+      observer.observe(this);
+    }
+    async renderPost() {
+      try {
+        const widgets = await loadWidgets();
+        const post = await widgets.createTweet(this.dataset.postId!, this.querySelector<HTMLElement>('.native-post')!, {
+          dnt: true, conversation: 'none', align: 'left', lang: 'en',
+        });
+        if (post) this.classList.add('native-ready');
+      } catch { /* The attributed source and permalink remain visible. */ }
+    }
+  }
+  customElements.define('amarre-x-post', AmarreXPost);
+</script>
+
+<style>
+  amarre-x-post {position:relative;display:block;isolation:isolate;max-width:460px}
+  .native-post {position:absolute;top:0;inset-inline:0;visibility:hidden}
+  .native-ready .native-post {position:static;visibility:visible}
+  .native-ready .post-fallback {display:none}
+  .post-fallback {border:1px solid var(--line);padding:clamp(18px,2.4vw,30px);background:#fafbfb}
+  .author {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;font-size:17px;line-height:1.35}
+  .author a {font-weight:600;text-decoration:none}
+  .author span,.permalink,small {font-size:14px;color:var(--muted)}
+  small {display:block;margin-top:13px}
+  blockquote {font-size:17px;line-height:1.45;margin:14px 0 0;white-space:pre-line}
+  small+blockquote {margin-top:4px}
+  .permalink {display:inline-block;margin-top:10px}
+</style>

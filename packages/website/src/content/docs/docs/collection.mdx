@@ -1,0 +1,59 @@
+---
+title: Find a saved post
+description: Search your notes, check a summary against the original post and find related notes on the map.
+---
+
+## Find a post
+
+The field guide groups posts by the day you saved them, in your local time zone. Tap **Search** and enter a few words from the title, caption, transcript or summary. You can also search by source or topic. Tap **Cancel** or press Escape to return to the list.
+
+Captured links appear in the Field guide, Library, and Learning desk as soon as you save them. The Field guide shows the author beside the platform when the post provides one. Once Amarre reads the post, its topics connect it to the knowledge map and its recall question becomes available for review.
+
+Every paired device can see the posts saved to your server. Manual browser-only notes, Slack imports, and review progress stay in the browser that saved them.
+
+Opening a post from the Field guide gives it its own URL. Bookmark it or open it on another paired device to return to that post. Links to browser-only notes work in the browser where you saved them.
+
+The status under the title updates while Amarre reads the post. You can keep the note open during a retry to see when its summary and evidence are ready.
+
+Open the **Field guide menu** (•••) to paste a link or filter the list by topic. Sharing the same post twice gives you one entry.
+
+A saved server entry stays in the collection. You can remove individual browser-only notes. If you delete a synced note in Obsidian, Amarre recreates it on the next sync.
+
+## Check the source
+
+Open an entry to read the takeaway and recall question. Expand an evidence section to read the caption, transcript or text from a frame. **Original post** opens the source link, which stays with the entry when you edit the summary or topics.
+
+Amarre reads up to eight public attachments per post, up to 80 MB each. For each video, it can transcribe the first five minutes and sample up to twelve frames. It uses English text recognition for frames.
+
+If a post is private, has expired or blocks embedding, Amarre may have little to read. Open an entry marked **Needs attention** to retry or add the missing text.
+
+When you reprocess a note, Amarre keeps the fields you edited. On older notes without an edit history, it also keeps fields whose origin it can’t verify. It can recognize an unchanged **Source excerpt** and turn it into a summary on retry. To replace the entire card, select **Regenerate all five note fields, including my edits**. If the reader or summary provider fails, your previous card stays available.
+
+To correct or remove pasted evidence, edit **Additional source text** and choose **Reprocess entry**. The evidence changes as soon as the retry is queued. If a saved summary still quotes text you removed, use **Edit entry** to revise it. A retry that keeps your note fields also keeps their wording. Amarre shows a warning on the entry until you tick the acknowledgement in **Edit entry** and save, or regenerate all five fields. Saving other edits, including from Obsidian, leaves the warning in place. If the note or its pasted text changed on another device since you opened it, reopen the entry before acknowledging.
+
+If you leave the source text untouched, Amarre uses the latest version saved on any device. If two devices change it, the second device gets a conflict message and keeps its draft open.
+
+Amarre refreshes the caption and each attachment’s transcript and on-screen text separately. If one video in a carousel is unavailable, its saved evidence stays in the entry. Older evidence without an attachment identifier stays available when Amarre can’t match it to a new reading.
+
+## Follow a connection
+
+The knowledge map opens on broad tags: **Frontend**, **Design**, **Models & ML**, **Engineering**, **Data**, **Security**, **Hardware**, and **Other**. You’ll see the ones that have saves. Choose a broad tag to browse its posts and narrower topics. Choose a topic to see its connections, or jump to it with **Find a topic**.
+
+Amarre groups existing topic labels locally. For example, _Product Design_ maps to **Design**, and _Developer Tools_ maps to **Engineering**. A note with _Frontend_ and _Parallax_ appears under both **Frontend** and **Design**. Notes without a recognized topic appear under **Other**. To add a broad tag to a note, choose **Edit entry** and add its name to **Topics**. The map shows ready field-guide entries and personal notes you’ve saved in the current browser.
+
+Use **Models & ML** for posts about models themselves, such as comparing transcription accuracy or fine-tuning a model. A Claude Code post about code review belongs under **Engineering**. You can still find it through **Find a topic → AI** when its topics mention Claude Code. Older _AI & Machine Learning_ tags also appear under the searchable topic **AI**. Posts with only that old label appear under **Other** until you give them a more specific topic. Amarre uses a post’s topics for these groupings. Your summary model and speech settings have no effect on them.
+
+## Export or import a collection
+
+In a browser paired with the host code, open **Field guide menu → Export or import collection**. Choose **Export collection** to download a JSON file. On the destination, choose that file and select **Import collection**. You can also run these commands on the host:
+
+```sh
+amarre export my-collection.json
+amarre import my-collection.json
+```
+
+Both commands use the app’s usual data directory, including an `AMARRE_DATA` override. They work while the app is running or stopped. Export to a new filename each time. For a web import over 32 MiB, use the CLI. With a source checkout, use `./run-local.sh export my-collection.json` or `./run-local.sh import my-collection.json`.
+
+The file includes post links, authors, notes, edits, topics, source evidence, pasted text and saved dates. Entry IDs travel with new posts, so links from Obsidian still work. Import adds missing posts and reports how many were skipped because they already exist. An invalid file or a conflicting ID leaves the destination entries unchanged. A job that was pending when exported waits for you to reprocess it.
+
+Keep the file private. Browser-only learning desk notes and review progress stay in the browser. Pairings, provider keys, model files and host settings stay with the installation. For disaster recovery on the same host, see [Backups and troubleshooting](/docs/operations/).

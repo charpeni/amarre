@@ -1,0 +1,30 @@
+---
+title: How Amarre works
+description: What Amarre reads from a post, what goes into the note and how to find it later.
+---
+
+## Share a post
+
+Copy a public Instagram or X link and paste it under **Field guide menu → Save a post**. To send links straight from the share menu on Android or iPhone, [set up phone sharing](/docs/phone/). Your phone needs a connection to the server over your LAN or private VPN. Once the link is queued, you can close the share menu.
+
+If you share the same post again, Amarre uses the existing entry.
+
+## See what Amarre could read
+
+Amarre reads the post or caption and looks for text in images and video frames. If you’ve turned on speech transcription, it also transcribes the audio. A private post, a deleted post or a missing attachment can leave gaps. Open the entry to retry or paste the missing text.
+
+## Check the AI note
+
+The model uses what Amarre could read to suggest a title, summary, takeaways, topics and a recall question. Open the entry to compare the summary with the caption, transcript or text from a frame. Choose **Original post** to check the source. You can edit the note and its topics.
+
+In setup, choose local Qwen, a model on your Ollama server or an AI provider. If you choose an AI provider, it receives text from the post for the summary. If you choose ElevenLabs for transcription, ElevenLabs receives the audio track. You can change either choice in [Summary settings](/docs/summary-settings/).
+
+## Find the idea later
+
+Use **Search** if you remember part of the title or a phrase from the post. Search covers the note, caption, transcript and text from images. If you remember the subject, open that topic on the **Knowledge map** to see the notes that share it. Editing a note’s topics changes where it appears on the map.
+
+You can also use [Obsidian sync](/docs/obsidian/) to read and edit field-guide entries in your vault. Changes to the title, summary, takeaways, topics and recall question sync both ways.
+
+## Planned agent access
+
+With the planned read-only Model Context Protocol (MCP) server, you could ask Claude or Codex to find a saved note, read the passage it came from or look up other notes on the same topic.

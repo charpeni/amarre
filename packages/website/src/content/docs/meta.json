@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "docs/index",
+    "docs/how-it-works",
+    "---Get started---",
+    "docs/desktop",
+    "self-host",
+    "docs/phone",
+    "---Field guide---",
+    "docs/collection",
+    "docs/summary-settings",
+    "docs/obsidian",
+    "---Maintenance---",
+    "docs/operations",
+    "privacy"
+  ]
+}

@@ -1,0 +1,14 @@
+/* Amarre's paper, ink and pond-water palette. */
+:root {
+  --paper: #f7f6f1;
+  --note: #fffefa;
+  --ink: #242d2d;
+  --body: #495653;
+  --muted: #626f6b;
+  --line: #dfe1da;
+  --accent: #315d60;
+  --accent-hover: #264a4d;
+  --selection: #e5ecea;
+  --surface: #efefe9;
+  --brand: #314e3e;
+}

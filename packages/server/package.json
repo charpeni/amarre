@@ -1,0 +1,32 @@
+{
+  "name": "@amarre/server",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "imports": {
+    "#server/*": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm run build && ../../run-local.sh",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
+    "test": "pnpm --filter @amarre/webapp run build && pnpm run build && node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "entities": "6.0.1",
+    "hono": "4.13.23",
+    "jose": "6.1.3",
+    "parse5": "7.3.0"
+  },
+  "devDependencies": {
+    "@amarre/contracts": "workspace:*",
+    "fflate": "0.8.2"
+  }
+}

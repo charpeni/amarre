@@ -1,0 +1,22 @@
+.amarre-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font:
+    400 24px/1.2 "Spectral",
+    Georgia,
+    serif;
+  letter-spacing: -0.018em;
+}
+.amarre-wordmark::before {
+  content: "";
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: currentColor;
+  mask: url("./mark.svg") center / contain no-repeat;
+}
+a.amarre-wordmark {
+  min-height: 44px;
+  text-decoration: none;
+}

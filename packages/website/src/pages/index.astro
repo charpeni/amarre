@@ -1,0 +1,79 @@
+---
+import Public from '../layouts/Public.astro';
+import SaveWalkthrough from '../components/SaveWalkthrough.astro';
+import ExamplePicker from '../components/ExamplePicker.astro';
+---
+<Public title="Amarre | A field guide for things you want to remember" description="Save posts on your computer or your own server with Amarre. Get a short AI summary, keep the original link and find a post again by a phrase or topic.">
+  <section class="intro wrap" id="top" aria-labelledby="headline">
+    <h1 id="headline">What was that <ExamplePicker /> I wanted to remember?</h1>
+    <div class="intro-copy">
+      <p>Save a public Instagram or X post when you don’t have time to try the idea. Amarre keeps the original link, summarizes the post, and suggests topics. Find it later with a few words you remember.</p>
+      <div class="actions"><a class="button" href="#walk-player" data-play-walkthrough>See how it works</a><a href="#hosting">Run Amarre</a></div>
+    </div>
+  </section>
+  <SaveWalkthrough />
+  <section class="chapter wrap" id="connections" aria-labelledby="return-title">
+    <h2 id="return-title">When you have time to try it</h2>
+    <div class="chapter-text">
+      <h3>Search for what you remember.</h3>
+      <p>You might forget who shared a design technique and still remember a line from their video. You can search captions and transcripts as well as your summaries and topics.</p>
+      <h3>See what else you’ve saved on the subject.</h3>
+      <p>Pick a topic on the map to see the notes you’ve filed there. Each note links to its source. If you use Obsidian, you can edit the note in your vault and sync your changes back to Amarre.</p>
+      <div class="actions"><a href="/docs/how-it-works/">Read the walkthrough</a><a href="/docs/obsidian/">Set up Obsidian sync</a></div>
+      <h3>Planned for Claude and Codex</h3>
+      <p>With the planned read-only MCP server, you could ask your agent to find a saved post, read the original passage or look up other notes on the same topic.</p>
+    </div>
+  </section>
+  <section class="chapter wrap hosting" id="hosting" aria-labelledby="hosting-title">
+    <h2 id="hosting-title">Where will you keep your field guide?</h2>
+    <div class="chapter-text">
+      <h3>On your computer</h3>
+      <div class="install-command">
+        <pre><code id="desktop-command">npx amarre@latest</code></pre>
+        <button type="button" id="copy-command" aria-describedby="desktop-command" hidden><span role="status">Copy</span></button>
+      </div>
+      <p>With Node.js 22.23.4 or newer installed, run this in your terminal. Open the local address in your browser and paste a post link. Your notes stay on this computer when you close it. Come back later to search them or follow a topic on the map.</p>
+      <div class="actions"><a href="/docs/desktop/">Run on your computer</a></div>
+      <h3>On an always-on server</h3>
+      <p>Run Amarre with Docker Compose on a home server, a Proxmox VM or a VPS. Choose a LAN or private VPN address so your phone can send a post and Obsidian can sync while your laptop sleeps.</p>
+      <p class="network-warning"><strong>Never expose Amarre directly to the public internet.</strong> Use your trusted LAN or a private VPN such as Tailscale.</p>
+      <div class="actions"><a href="/self-host/">Self-host on a server</a><a href="/docs/summary-settings/">Choose your AI provider</a></div>
+    </div>
+  </section>
+</Public>
+
+<script>
+  const command = document.querySelector<HTMLElement>('#desktop-command')!;
+  const copy = document.querySelector<HTMLButtonElement>('#copy-command')!;
+  const label = copy.querySelector('span')!;
+  let reset: number;
+  copy.hidden = false;
+  copy.closest('.install-command')!.addEventListener('click', async (event) => {
+    const selection = window.getSelection();
+    if (!copy.contains(event.target as Node) && selection && !selection.isCollapsed && command.contains(selection.anchorNode)) return;
+    window.clearTimeout(reset);
+    let copied = false;
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(command.textContent!);
+        copied = true;
+      }
+    } catch {
+      // Clipboard permissions can be denied even on HTTPS.
+    }
+    if (!copied) {
+      // Plain HTTP LAN previews can copy the selected command directly.
+      const range = document.createRange();
+      range.selectNodeContents(command);
+      const selection = window.getSelection();
+      if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copied = document.execCommand('copy');
+        if (copied) selection.removeAllRanges();
+      }
+    }
+    label.textContent = copied ? 'Copied' : 'Copy manually';
+    reset = window.setTimeout(() => { label.textContent = 'Copy'; }, 2500);
+  });
+</script>

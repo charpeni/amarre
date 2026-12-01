@@ -1,0 +1,14 @@
+---
+import Public from '../layouts/Public.astro';
+---
+<Public title="Page not found · Amarre" description="Return to Amarre or find a guide in the documentation.">
+  <section class="wrap missing-page">
+    <h1>Page not found</h1>
+    <p><a href="/">Return to Amarre</a> or <a href="/docs/">browse the documentation</a>.</p>
+  </section>
+</Public>
+
+<style>
+  .missing-page { margin-block: 5rem 8rem; }
+  h1 { font-size: clamp(2rem, 5vw, 4rem); font-family: var(--display); font-weight: 400; letter-spacing: -.018em; }
+</style>

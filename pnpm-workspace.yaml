@@ -1,0 +1,8 @@
+packages:
+  - packages/*
+overrides:
+  "@astrojs/compiler-rs": 0.5.2
+allowBuilds:
+  esbuild: true
+  sharp: true
+  tesseract.js: false

@@ -1,0 +1,82 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import Docs from '../components/Docs';
+import FontPreloads from '../components/FontPreloads.astro';
+import { source } from '../lib/source';
+import '../styles/docs.css';
+import touchIcon from '@amarre/webapp/assets/phone-icon.png?url&no-inline';
+
+export const getStaticPaths = (() =>
+  source.getPages().map(page => ({
+    params: { slug: page.slugs.join('/') },
+    props: { page },
+  }))
+) satisfies GetStaticPaths;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { page } = Astro.props;
+const { body: Content, toc } = await page.data.load();
+const tree = await source.serializePageTree(source.getPageTree());
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <script is:inline>
+      // Fumadocs applies next-themes in the body. Set its choice before the page can paint.
+      {
+        let theme;
+        try { theme = localStorage.getItem('theme'); } catch { /* Use the system preference. */ }
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.classList.add(theme);
+        document.documentElement.style.colorScheme = theme;
+      }
+    </script>
+    <FontPreloads />
+    <title>{page.data.title} · Amarre Docs</title>
+    <meta name="description" content={page.data.description}/>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+    <link rel="apple-touch-icon" href={touchIcon}/>
+    {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+  </head>
+  <body>
+    <Docs client:load pathname={Astro.url.pathname} tree={tree} title={page.data.title} description={page.data.description} toc={toc}>
+      <Content />
+    </Docs>
+    <output id="copy-status" role="status"></output>
+  </body>
+</html>
+
+<script>
+  // The Clipboard API is unavailable on plain HTTP LAN previews.
+  if (!navigator.clipboard) {
+    const status = document.querySelector<HTMLOutputElement>('#copy-status')!;
+    let clearStatus: number;
+    document.addEventListener('click', (event) => {
+      const button = event.target instanceof Element && event.target.closest('button');
+      if (!button) return;
+      const code = button.closest('figure.shiki')?.querySelector('pre');
+      const heading = button.closest('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]');
+      if (!code && !heading) return;
+      event.stopPropagation();
+      const field = document.createElement('textarea');
+      const link = new URL(location.href);
+      if (heading) link.hash = heading.id;
+      field.value = code?.textContent ?? link.href;
+      field.readOnly = true;
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try {
+        status.textContent = document.execCommand('copy') ? 'Copied' : 'Select the text to copy it.';
+      } finally {
+        field.remove();
+        button.focus({ preventScroll: true });
+        clearTimeout(clearStatus);
+        clearStatus = window.setTimeout(() => { status.textContent = ''; }, 2000);
+      }
+    }, true);
+  }
+</script>

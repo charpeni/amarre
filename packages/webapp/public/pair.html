@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="./assets/source-sans-3-latin-wght-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="./assets/spectral-latin-400-normal.woff2"
+      crossorigin
+    />
+    <link rel="preload" as="image" href="./assets/water-garden.webp" />
+    <meta name="theme-color" content="#e9efef" />
+    <title>Pair this device · Amarre</title>
+    <link rel="icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/wordmark.css" />
+    <link rel="stylesheet" href="/access.css" />
+  </head>
+  <body>
+    <main class="access">
+      <div class="sheet">
+        <header class="amarre-wordmark">Amarre</header>
+        <h1>Pair this device</h1>
+        <p>Enter the code from <strong>pairing_code</strong> on your Amarre server.</p>
+        <form id="pair">
+          <label for="code">Pairing code</label>
+          <input
+            id="code"
+            name="code"
+            required
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="128"
+          />
+          <p id="error" role="alert"></p>
+          <button class="primary" type="submit">Pair device</button>
+        </form>
+      </div>
+    </main>
+    <script type="module" src="/pair.js"></script>
+  </body>
+</html>

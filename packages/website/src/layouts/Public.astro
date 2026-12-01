@@ -1,0 +1,51 @@
+---
+import '../styles/site.css';
+import FontPreloads from '../components/FontPreloads.astro';
+import touchIcon from '@amarre/webapp/assets/phone-icon.png?url&no-inline';
+interface Props { title: string; description: string; }
+const { title, description } = Astro.props;
+---
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <FontPreloads lightHeadline={Astro.url.pathname === '/'} />
+  <meta name="theme-color" content="#F4F5F6"/><meta name="description" content={description}/>
+  <title>{title}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+  <link rel="apple-touch-icon" href={touchIcon}/>
+  {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+</head><body>
+<div class="page-surface">
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-nav wrap">
+  <a class="amarre-wordmark" href="/" aria-label="Amarre home">Amarre</a>
+  <nav aria-label="Public site"><a href="/self-host/">Self-host</a><a href="/docs/">Docs</a><a href="https://github.com/charpeni/amarre">GitHub</a></nav>
+</header>
+<main id="content" tabindex="-1"><slot/></main>
+</div>
+<footer class="site-footer" id="footer">
+  <div class="footer-links wrap">
+    <div class="footer-legal">
+      <span>© {new Date().getUTCFullYear()} Amarre.</span>
+      <a href="/privacy/">Privacy</a>
+    </div>
+    <nav aria-label="Footer">
+      <a href="/self-host/">Self-host</a>
+      <a href="/docs/">Documentation</a>
+      <a href="https://github.com/charpeni/amarre">Source on GitHub</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  const root = document.documentElement;
+  const palette = getComputedStyle(root);
+  const wall = palette.getPropertyValue('--wall').trim();
+  const pond = palette.getPropertyValue('--pond-edge').trim();
+  const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
+  const footer = document.querySelector<HTMLElement>('#footer')!;
+  new IntersectionObserver(([entry]) => {
+    const color = entry.intersectionRatio >= 0.5 ? pond : wall;
+    root.style.backgroundColor = color;
+    theme.content = color;
+  }, {threshold: [0, 0.5]}).observe(footer);
+</script>
+</body></html>

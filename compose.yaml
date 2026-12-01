@@ -1,0 +1,25 @@
+services:
+  amarre:
+    build: .
+    # The bridge needs an internal listener. The host publication below controls access.
+    command: ["./run-local.sh", "--bind", "0.0.0.0", "--port", "8765"]
+    restart: unless-stopped
+    init: true
+    environment:
+      AMARRE_SITE_URL: "${AMARRE_SITE_URL:-}"
+    ports:
+      # Private LAN or VPN access only. Never expose this port to the public internet.
+      - "${AMARRE_BIND:-127.0.0.1}:${AMARRE_PORT:-8765}:8765"
+    volumes:
+      - collection:/data
+      - models:/opt/amarre/engine/models
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8765/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 5m
+
+volumes:
+  collection:
+  models:

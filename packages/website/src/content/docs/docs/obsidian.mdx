@@ -1,0 +1,22 @@
+---
+title: Sync with Obsidian
+description: Edit a note in Amarre or your Obsidian vault and sync the changes both ways.
+---
+
+## Install Amarre Sync
+
+Use Obsidian 1.8.7 or later. In your paired Amarre app, open **Field guide menu → Sync with Obsidian → Download Obsidian plugin**. Unzip the plugin from your own server. Put the `amarre-sync` folder in your vault’s `.obsidian/plugins/` directory. If your vault uses a custom configuration directory, put it in the `plugins/` folder there. For an iPhone vault, you can do this from a computer with access to the vault.
+
+Reload Obsidian and enable **Amarre Sync** under **Settings → Community plugins**. In the plugin settings, enter your Amarre server’s LAN or private VPN address and the code from `pairing_code`. Choose **Pair** on each device.
+
+## Work with a note
+
+Ready entries appear in `Amarre/Entries/`. Edit the body of a note to change its summary, or edit its `title`, `topics`, `takeaways` or `recall` properties. Keep `amarre_id` and `amarre_revision` so the plugin can match your edits to the server entry. In `Amarre/Topics/`, each topic page shows backlinks to notes on that subject.
+
+The plugin syncs when you pair, when the vault opens, and every minute while it’s open. Run **Amarre Sync: Sync now** to sync immediately. If you edit offline, your changes sync once you can reach the server. For personal notes saved in the browser’s Learning desk, use Markdown export.
+
+## Resolve a conflict
+
+Edits to different fields merge. If you edit the same field in both places, the plugin lists the conflict in its settings. Open the Obsidian note and compare all five editable fields with the Amarre entry. In the command palette, choose **Keep this note’s Obsidian version** or **Keep this note’s Amarre version**. Your choice applies to all five fields.
+
+You can rename a note or move it within `Amarre/Entries/` and keep its link to Amarre. If you delete it in Obsidian, the entry stays on the server and the plugin recreates the note on its next sync.

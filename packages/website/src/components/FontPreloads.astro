@@ -1,0 +1,10 @@
+---
+import sans from '@amarre/webapp/assets/source-sans-3-latin-wght-normal.woff2?url';
+import display from '@amarre/webapp/assets/spectral-latin-400-normal.woff2?url';
+import headline from '@amarre/webapp/assets/spectral-latin-300-normal.woff2?url';
+
+interface Props { lightHeadline?: boolean }
+---
+<link rel="preload" as="font" type="font/woff2" href={sans} crossorigin="anonymous"/>
+<link rel="preload" as="font" type="font/woff2" href={display} crossorigin="anonymous"/>
+{Astro.props.lightHeadline && <link rel="preload" as="font" type="font/woff2" href={headline} crossorigin="anonymous"/>}

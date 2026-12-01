@@ -1,0 +1,38 @@
+{
+  "name": "amarre",
+  "version": "0.1.0",
+  "private": true,
+  "homepage": "https://amarre.link",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/charpeni/amarre.git"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @amarre/website dev",
+    "build": "pnpm run build:website",
+    "build:website": "pnpm --filter @amarre/website build",
+    "build:site": "pnpm run build:website",
+    "build:app": "pnpm --filter @amarre/server --filter @amarre/webapp --filter @amarre/ocr --filter @amarre/obsidian run build && node packages/tooling/package-source.ts plugin source",
+    "package:cli": "pnpm run build:app && node packages/tooling/package-source.ts cli",
+    "package:portable": "pnpm run build:app && node packages/tooling/offline.ts && node packages/tooling/package-source.ts portable",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "oxlint --deny-warnings .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "test": "pnpm -r --if-present run test",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.15",
+    "esbuild": "0.28.2",
+    "oxfmt": "0.79.0",
+    "oxlint": "1.94.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "packageManager": "pnpm@12.25.1"
+}

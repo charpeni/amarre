@@ -1,0 +1,77 @@
+---
+title: Self-host on a server
+description: Choose a host for your models, install Amarre with Docker Compose and pair your first device.
+---
+
+<Callout type="warn" title="Never expose your Amarre server to the public internet.">
+  Allow connections only from your trusted LAN or a private VPN such as Tailscale. Keep the server
+  port (8765 by default) closed to the internet. Avoid router port forwarding, public reverse
+  proxies, and public tunnels such as Tailscale Funnel.
+</Callout>
+
+## Prepare a host
+
+For an always-on inbox, use a home server, VM or VPS with Linux. To keep the collection on your laptop instead, [run Amarre on your computer](/docs/desktop/).
+
+Use a Linux machine with Docker Engine and the Compose plugin. On Proxmox VE, create a Debian or Ubuntu VM with a bridged network adapter and install Docker in the VM. Give the Amarre host a stable LAN address so your phone can keep reaching it.
+
+Choose a starting size based on where you’ll run the models. The disk figures below are free space after installing Linux. They include room for the Docker build, temporary media and your collection.
+
+### Use an AI provider or a separate Ollama server
+
+**Start with 2 vCPUs, 4 GB RAM and 12 GB free disk.** Use this size if an AI provider or a separate Ollama server summarizes your posts and you use ElevenLabs for speech or leave transcription off. Amarre still downloads media, reads text from images and video frames, and stores your notes. If you use Ollama on another machine, allow space and memory for the model there.
+
+### Run models on the Amarre host
+
+**Start with 4 vCPUs, 8 GB RAM and 20 GB free disk** for local Qwen summaries and Whisper transcription. Both can run on CPU. The default 1.5B Qwen takes 1.12 GB of disk space and Whisper takes 148 MB. Use the download button in the app to install each model you want. The larger 7B and 14B models need 4.68 GB and 8.99 GB for weights alone. Allow additional RAM for inference and other services.
+
+If only Whisper runs locally, start with the smaller host and allow 148 MB for the model. Give the VM more CPU if videos queue up for transcription. If you run Ollama alongside Amarre, check how much RAM and disk your chosen model needs. Larger models may need more than the 8 GB RAM and 20 GB free disk suggested here.
+
+<span id="install"></span>
+
+## Download and start
+
+If you’re upgrading, [back up your collection](/docs/operations/#back-up-the-collection) first. In the old directory, note the project name from `docker compose ls`, then run `docker compose down`. This stops the old worker and keeps its volumes. Clone the repository into a separate directory. Before you start it, set `COMPOSE_PROJECT_NAME` in the new directory’s `.env` to the name you recorded so Compose reuses the collection and model volumes.
+
+On the host, clone [Amarre from GitHub](https://github.com/charpeni/amarre) and start it with Docker Compose.
+
+```sh
+git clone https://github.com/charpeni/amarre.git
+cd amarre
+docker compose up -d --build
+```
+
+Both setups use the same Docker image. The first build compiles the runtime. After it starts, you can follow the server log with this command.
+
+```sh
+docker compose logs -f amarre
+```
+
+## Choose who can connect
+
+Inside the container, Amarre listens on its bridge interface. Compose publishes port 8765 on the host’s `127.0.0.1` by default. On the host, open `http://127.0.0.1:8765/`. From another computer, you can keep this default and use SSH port forwarding.
+
+```sh
+ssh -N -L 8765:127.0.0.1:8765 user@your-server
+```
+
+To connect directly over your LAN or private VPN, set `AMARRE_BIND` in the directory’s `.env` file to the host’s private interface address. For a host at `192.168.1.20`, use these settings.
+
+```dotenv
+AMARRE_BIND=192.168.1.20
+AMARRE_PORT=8765
+```
+
+Use an address assigned to your host. On a VPS, use its private VPN address. Run `docker compose up -d` after changing the file. An explicit `AMARRE_BIND=0.0.0.0` publishes on every IPv4 interface, including public ones if present. Prefer the specific private address. When upgrading an existing LAN install, set this before recreating the container to keep phone and vault access.
+
+## Open your field guide
+
+Open `http://127.0.0.1:8765/` on the host or through the tunnel. For a private interface binding, open the server’s LAN or VPN address instead. Bookmark it to return to your field guide. At the pairing screen, get the code by running this command on the host from the repository directory.
+
+```sh
+docker compose exec amarre cat /data/pairing_code
+```
+
+Enter the code in your browser. On your first install, the [setup wizard](/docs/summary-settings/) asks how you want to summarize posts and transcribe speech before it opens the collection.
+
+Amarre uses HTTP by default. Connect over your trusted LAN or private VPN. To change the published port, set `AMARRE_PORT` before starting Compose and use that port in your browser. For backups and recovery, see [Backups and troubleshooting](/docs/operations/).

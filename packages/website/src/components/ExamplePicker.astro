@@ -1,0 +1,48 @@
+---
+import { examples } from '../data/save-examples';
+---
+<span class="word-picker" data-example-picker data-storage-key="amarre.landing.last-example">
+  <button class="trigger" type="button" disabled aria-haspopup="menu" aria-expanded="false" aria-controls="example-menu">
+    <span data-example-word>{examples[0].word}</span><svg aria-hidden="true" width="14" height="10" viewBox="0 0 14 10"><path d="m2 2.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+  </button>
+  <span class="menu" id="example-menu" role="menu" aria-label="Walkthrough example" hidden>
+    {examples.map((example, i) => <button type="button" role="menuitemradio" aria-checked={i === 0 ? 'true' : 'false'} tabindex="-1" data-choice={example.word}>
+      <span>{example.word}</span><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 8 3 3 7-7"/></svg>
+    </button>)}
+  </span>
+</span>
+<script is:inline>
+  // Select the word as the heading is parsed, including on a rotating or pinned visit.
+  {
+    const picker = document.querySelector('[data-example-picker]');
+    const choices = Array.from(picker.querySelectorAll('[data-choice]'), item => item.dataset.choice);
+    const pin = new URLSearchParams(location.search).get('example');
+    let word = choices[0];
+    if (choices.includes(pin)) word = pin;
+    else {
+      try {
+        const last = sessionStorage.getItem(picker.dataset.storageKey);
+        word = choices[(choices.indexOf(last) + 1) % choices.length];
+      } catch { /* Keep the first example when browser storage is unavailable. */ }
+    }
+    document.documentElement.dataset.walkthroughExample = word;
+    picker.querySelector('[data-example-word]').textContent = word;
+  }
+</script>
+<style>
+  .word-picker {display:inline-block;position:relative;white-space:nowrap}
+  .trigger {display:inline-flex;align-items:baseline;gap:.09em;border:0;border-bottom:1px solid #638084;background:none;padding:0;color:#315d60;font:inherit;line-height:.98;letter-spacing:inherit}
+  .trigger svg {width:.22em;height:.16em;align-self:center;margin-right:2px}
+  @media(scripting:none) {
+    .trigger:disabled {border-color:transparent;color:inherit;cursor:text}
+    .trigger:disabled svg {display:none}
+  }
+  .trigger[aria-expanded=true] svg {transform:rotate(180deg)}
+  .menu {display:grid;position:absolute;z-index:5;inset-block-start:calc(100% + 5px);left:50%;transform:translateX(-50%);min-width:8.5rem;padding:4px;border:1px solid var(--line);border-radius:4px;background:var(--wall);box-shadow:0 4px 12px #1b232913}
+  .menu[hidden] {display:none}
+  .menu button {display:flex;align-items:center;justify-content:space-between;gap:14px;background:transparent;border:0;border-radius:2px;padding:0 10px;min-height:44px;color:var(--ink);font:400 17px/1.2 var(--sans);letter-spacing:normal}
+  .menu button[aria-checked=true] {color:#315d60}
+  .menu button[aria-checked=false] svg {visibility:hidden}
+  .menu button:focus-visible {outline:1px solid #315d60;outline-offset:-1px;background:#e7ebec}
+  @media(hover:hover) {.menu button:hover {background:#e7ebec}}
+</style>

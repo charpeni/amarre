@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="./assets/source-sans-3-latin-wght-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="./assets/spectral-latin-400-normal.woff2"
+      crossorigin
+    />
+    <meta name="theme-color" content="#f7f6f1" />
+    <script>
+      // Choose the shell before the browser can paint the toolbar or footer.
+      if (
+        location.protocol !== "file:" &&
+        !["#desk", "#library", "#map", "#review"].includes(location.hash)
+      ) {
+        const painting = document.createElement("link");
+        painting.rel = "preload";
+        painting.as = "image";
+        painting.href = "./assets/water-garden.webp";
+        document.head.append(painting);
+        document.documentElement.classList.add("field-home");
+        document.querySelector('meta[name="theme-color"]').content = "#88989a";
+      }
+    </script>
+    <meta
+      name="description"
+      content="Turn your saved posts into a personal learning library, recall sessions, and an Obsidian-ready knowledge map."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Amarre" />
+    <link rel="apple-touch-icon" href="./assets/phone-icon.png" />
+    <title>Amarre</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="stylesheet" href="./assets/palette.css" />
+    <link rel="stylesheet" href="./assets/typography.css" />
+    <link rel="stylesheet" href="./assets/wordmark.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./assets/garden.css" />
+    <link rel="stylesheet" href="./picker.css" />
+    <script type="module" blocking="render" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="bar-inner">
+        <a class="amarre-wordmark" href="#" aria-label="Amarre home">Amarre</a>
+        <nav aria-label="Main navigation" id="nav"></nav>
+        <button class="primary top-save" data-action="new">
+          <span class="plus">+</span> Save a post
+        </button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><div class="garden" aria-hidden="true"></div></main>
+    <footer class="app-footer">
+      <a href="/about/">About Amarre</a> · <a href="/about/privacy/">Privacy</a> ·
+      <a href="https://github.com/charpeni/amarre" rel="noreferrer">Source on GitHub</a>
+    </footer>
+    <dialog id="dialog"><div id="modal"></div></dialog>
+    <div id="toast" role="status"></div>
+    <!--initial-state-->
+  </body>
+</html>
