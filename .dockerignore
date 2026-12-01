@@ -123,6 +123,7 @@
 !packages/webapp/tsconfig.tools.json
 !packages/website/astro.config.ts
 !packages/website/package.json
+!packages/website/src/assets/favicon.ico
 !packages/website/src/components/Docs.tsx
 !packages/website/src/components/DocsSearch.tsx
 !packages/website/src/components/ExamplePicker.astro
@@ -150,6 +151,7 @@
 !packages/website/src/pages/404.astro
 !packages/website/src/pages/[[]...slug].astro
 !packages/website/src/pages/docs-search.json.ts
+!packages/website/src/pages/favicon.ico.ts
 !packages/website/src/pages/favicon.svg.ts
 !packages/website/src/pages/index.astro
 !packages/website/src/pages/licenses/[[]font].txt.ts
