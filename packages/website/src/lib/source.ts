@@ -7,5 +7,12 @@ const [pages, meta] = await Promise.all([getCollection("docs"), getCollection("m
 export const source = loader({
   source: toFumadocsSource(pages, meta),
   baseUrl: "/",
-  url: (slugs) => `/${slugs.join("/")}/`,
+  // Fumadocs strips the trailing slash from its regular URL option. Use
+  // Astro's directory URLs in both the navigation tree and the search index.
+  plugins: [
+    {
+      name: "astro-directory-urls",
+      config: (config) => ({ ...config, url: (slugs) => "/" + [...slugs, ""].join("/") }),
+    },
+  ],
 });
