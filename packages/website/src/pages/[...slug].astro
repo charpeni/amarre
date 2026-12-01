@@ -3,6 +3,7 @@ import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import Docs from '../components/Docs';
 import InsightFlare from '../components/InsightFlare.astro';
 import FontPreloads from '../components/FontPreloads.astro';
+import ShareMeta from '../components/ShareMeta.astro';
 import { source } from '../lib/source';
 import '../styles/docs.css';
 import touchIcon from '@amarre/webapp/assets/phone-icon.png?url&no-inline';
@@ -42,6 +43,7 @@ const tree = await source.serializePageTree(source.getPageTree());
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
     <link rel="apple-touch-icon" href={touchIcon}/>
     {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+    <ShareMeta title={`${page.data.title} · Amarre Docs`} description={page.data.description ?? ''} imageSlug={page.slugs.join('/')} imageAlt={`Amarre Docs. ${page.data.title}`} />
   </head>
   <body>
     <Docs client:load pathname={Astro.url.pathname} tree={tree} title={page.data.title} description={page.data.description} toc={toc}>

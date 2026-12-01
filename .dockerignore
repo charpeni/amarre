@@ -132,6 +132,7 @@
 !packages/website/src/components/InsightFlare.astro
 !packages/website/src/components/OriginalPost.astro
 !packages/website/src/components/SaveWalkthrough.astro
+!packages/website/src/components/ShareMeta.astro
 !packages/website/src/components/mdx.tsx
 !packages/website/src/content.config.ts
 !packages/website/src/content/docs/docs/collection.mdx
@@ -155,6 +156,7 @@
 !packages/website/src/pages/favicon.svg.ts
 !packages/website/src/pages/index.astro
 !packages/website/src/pages/robots.txt.ts
+!packages/website/src/pages/share/[[]...slug].jpg.ts
 !packages/website/src/pages/licenses/[[]font].txt.ts
 !packages/website/src/scripts/example-picker.ts
 !packages/website/src/scripts/save-walkthrough.ts

@@ -1,6 +1,7 @@
 ---
 import '../styles/site.css';
 import FontPreloads from '../components/FontPreloads.astro';
+import ShareMeta from '../components/ShareMeta.astro';
 import touchIcon from '@amarre/webapp/assets/phone-icon.png?url&no-inline';
 interface Props { title: string; description: string; }
 const { title, description } = Astro.props;
@@ -15,6 +16,7 @@ const topColor = isLanding ? '#c3cfdd' : '#f4f5f6';
   <title>{title}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
   <link rel="apple-touch-icon" href={touchIcon}/>
   {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+  {isLanding && <ShareMeta {title} {description} imageSlug="home" imageAlt="Amarre. Save a post. Find the idea later." />}
 </head><body>
 <div class="page-surface">
 <a class="skip" href="#content">Skip to content</a>
