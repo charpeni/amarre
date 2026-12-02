@@ -1,5 +1,6 @@
 ---
 import { postUrl, type SaveExample } from '../data/save-examples';
+
 const { example } = Astro.props as { example: SaveExample };
 const url = postUrl(example);
 ---
@@ -15,8 +16,11 @@ const url = postUrl(example);
 
 <script>
   type Widgets = {createTweet: (id: string, parent: HTMLElement, options: object) => Promise<HTMLElement | undefined>};
+
   type Twitter = {widgets?: Widgets; ready?: (fn: (api: {widgets: Widgets}) => void) => void};
+
   let widgetLibrary: Promise<Widgets> | undefined;
+
   function loadWidgets() {
     if (!widgetLibrary) widgetLibrary = new Promise<Widgets>((resolve, reject) => {
       const script = document.createElement('script');
@@ -34,6 +38,7 @@ const url = postUrl(example);
     });
     return widgetLibrary;
   }
+
   class AmarreXPost extends HTMLElement {
     connectedCallback() {
       if (!('IntersectionObserver' in window)) return;
@@ -43,6 +48,7 @@ const url = postUrl(example);
       });
       observer.observe(this);
     }
+
     async renderPost() {
       try {
         const widgets = await loadWidgets();
@@ -53,6 +59,7 @@ const url = postUrl(example);
       } catch { /* The attributed source and permalink remain visible. */ }
     }
   }
+
   customElements.define('amarre-x-post', AmarreXPost);
 </script>
 

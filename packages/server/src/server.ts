@@ -23,6 +23,7 @@ import { ollamaModels } from "./ollama.js";
 import { about, appPage, asset, pages, pairingAssets } from "./web-assets.js";
 
 type Env = { Bindings: HttpBindings; Variables: { body: JsonObject; guard?: () => void } };
+
 type RequestContext = Context<Env>;
 
 // A lock can outlast a device grant. Recheck access on every database attempt.
@@ -32,6 +33,7 @@ function store<T>(c: RequestContext, action: () => T) {
     return action();
   });
 }
+
 function guard(check: (c: RequestContext) => void): MiddlewareHandler<Env> {
   return async (c, next) => {
     const verify = () => check(c);
@@ -40,13 +42,16 @@ function guard(check: (c: RequestContext) => void): MiddlewareHandler<Env> {
     await next();
   };
 }
+
 function session(c: RequestContext) {
   return getCookie(c, "amarre_session") ?? "";
 }
+
 function bearer(c: RequestContext) {
   const value = c.req.header("authorization");
   return value?.startsWith("Bearer ") ? value.slice(7) : undefined;
 }
+
 function pairedBrowser(c: RequestContext, token: string) {
   setCookie(c, "amarre_session", token, {
     path: "/",
@@ -98,10 +103,12 @@ export function application(directory = dataDirectory, processEntry = makeEntry)
   const access = collection.access;
   const app = new Hono<Env>({ getPath: (req) => new URL(req.url).pathname });
   let readers = 0;
+
   function authorized(c: RequestContext) {
     const token = bearer(c);
     return token === undefined ? access.browser(session(c)) : access.bearer(token);
   }
+
   const owner = guard((c) => {
     if (!access.browser(session(c), true))
       throw new AppError("Pair this browser with the host code to use this feature.", 403);
@@ -144,6 +151,7 @@ export function application(directory = dataDirectory, processEntry = makeEntry)
       (await store(c, () => access.browser(session(c), true)));
     return { ...settings.status(), detectedTools: localOwner ? await detectLocalTools() : [] };
   }
+
   app.on("GET", pages, async (c) => {
     const page = await requestDb(() => {
       if (!authorized(c)) return "pair";
@@ -332,6 +340,7 @@ export function application(directory = dataDirectory, processEntry = makeEntry)
   server.on("close", () => collection.stop());
   return { server, collection, settings };
 }
+
 export async function startServer() {
   try {
     const command = process.argv[2];

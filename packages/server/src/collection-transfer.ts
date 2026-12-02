@@ -5,7 +5,9 @@ import { identify } from "./reader.js";
 import { fields, type Row } from "./sync.js";
 
 const format = "amarre-collection";
+
 export const webImportLimit = 32 * 1024 * 1024;
+
 const paused = "This post had unfinished processing when exported. Reprocess it to continue.";
 
 export function exportCollection(db: DatabaseSync) {

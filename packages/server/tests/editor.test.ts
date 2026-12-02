@@ -11,18 +11,23 @@ import { clearedSourceWarning } from "#server/sync";
 // The value sanitization browsers apply to the two kinds of control in the edit form.
 class TextInput {
   #value = "";
+
   get value() {
     return this.#value;
   }
+
   set value(text: string) {
     this.#value = text.replace(/[\r\n]/g, "");
   }
 }
+
 class TextArea {
   #value = "";
+
   get value() {
     return this.#value;
   }
+
   set value(text: string) {
     this.#value = text.replace(/\r\n?/g, "\n");
   }

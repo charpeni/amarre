@@ -15,8 +15,11 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as wait } from "node:timers/promises";
 import { AppError, engine } from "./core.js";
+
 export const execute = promisify(execFile);
+
 export const defaultLocalModel = "qwen2.5-1.5b-instruct";
+
 const weights = {
   [defaultLocalModel]: [
     {
@@ -69,30 +72,37 @@ const weights = {
     },
   ],
 } as const;
+
 export const localModelNames = {
   [defaultLocalModel]: "Qwen2.5 1.5B",
   "qwen2.5-7b-instruct": "Qwen2.5 7B",
   "qwen2.5-14b-instruct": "Qwen2.5 14B",
 };
+
 export function localModel(value: unknown): keyof typeof localModelNames {
   if (value === "" || value == null) return defaultLocalModel;
   if (typeof value !== "string" || !Object.hasOwn(localModelNames, value))
     throw new AppError("Choose a built-in Qwen model.");
   return value as keyof typeof localModelNames;
 }
+
 export const localChoices = Object.entries(localModelNames).map(([id, name]) => ({
   id,
   name,
   sizeGB: (weights[localModel(id)].reduce((sum, file) => sum + file.size, 0) / 1e9).toFixed(2),
 }));
+
 type Kind = keyof typeof weights;
+
 const folder = join(engine, "models");
+
 function kindOf(value: unknown): Kind {
   if (value === "summary") return defaultLocalModel;
   if (value === "speech") return "speech";
   if (!value) throw new AppError("Choose a model to download.");
   return localModel(value);
 }
+
 export function installed(kind: Kind | "summary") {
   const id = kindOf(kind),
     files = weights[id];
@@ -109,10 +119,12 @@ export function installed(kind: Kind | "summary") {
     );
   return join(folder, files[0].file);
 }
+
 async function download(kind: Kind) {
   for (const spec of weights[kind])
     await fetchModel(folder, spec, "https://huggingface.co/" + spec.repo + "?download=true");
 }
+
 export async function fetchModel(
   directory: string,
   spec: { file: string; size: number; hash: string },
@@ -168,8 +180,10 @@ export async function fetchModel(
     lock.close();
   }
 }
+
 export class Models {
   private jobs = new Map<Kind, string>();
+
   status() {
     const summaryRuntime = findBinary("llama-cli");
     const speechRuntime = findBinary("whisper-cli");
@@ -188,6 +202,7 @@ export class Models {
       speech: state("speech"),
     } as Record<string, string>;
   }
+
   install(value: unknown) {
     const k = kindOf(value);
     const state = this.status()[k];
@@ -207,6 +222,7 @@ export class Models {
     return this.status();
   }
 }
+
 function findBinary(name: string) {
   const filename = process.platform === "win32" ? name + ".exe" : name;
   const directories = [
@@ -224,9 +240,11 @@ function findBinary(name: string) {
     }
   }
 }
+
 export function binary(name: string) {
   return findBinary(name) ?? name;
 }
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     for (const k of process.argv[2] === "all" ? ["summary", "speech"] : [process.argv[2]])

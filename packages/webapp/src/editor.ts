@@ -1,7 +1,9 @@
 import type { FieldValues } from "@amarre/contracts";
 
 export const editableFields = ["title", "summary", "topics", "takeaways", "question"] as const;
+
 type Field = (typeof editableFields)[number];
+
 export type FieldText = Record<Field, string>;
 
 /** The text to assign to a field's form control through its `value` property. */

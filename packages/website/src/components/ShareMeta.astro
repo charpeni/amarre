@@ -5,6 +5,7 @@ interface Props {
   imageSlug: string;
   imageAlt: string;
 }
+
 const { title, description, imageSlug, imageAlt } = Astro.props;
 const image = new URL(`/share/${imageSlug}.jpg`, Astro.site);
 ---

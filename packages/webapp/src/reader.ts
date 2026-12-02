@@ -200,6 +200,7 @@ export async function enrichLinks(
   let next = 0,
     finished = 0,
     stopped = false;
+
   async function worker() {
     while (next < queue.length && !signal.aborted && !stopped) {
       const note = queue[next++];
@@ -217,5 +218,6 @@ export async function enrichLinks(
       onProgress(++finished, queue.length);
     }
   }
+
   await Promise.all([worker(), worker()]);
 }

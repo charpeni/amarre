@@ -17,6 +17,7 @@ async function hasFile(path: string, executable = false) {
     return false;
   }
 }
+
 export async function detectLocalTools(env = process.env, home = homedir()) {
   const config = env.XDG_CONFIG_HOME || join(home, ".config");
   const opencode = env.OPENCODE_CONFIG_DIR || join(config, "opencode");

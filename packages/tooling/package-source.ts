@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { copyReleaseFile, releaseFile, root, sourceFiles } from "./release-files.ts";
 import { zipSync, type Zippable } from "fflate";
+
 const web = join(root, "packages/webapp/dist"),
   integrations = join(web, "integrations"),
   artifacts = join(root, "artifacts");
@@ -34,6 +35,7 @@ function builtFiles(pkg: string) {
         .replace(/\.ts$/, ".js"),
     );
 }
+
 const webFiles = [
   ...builtFiles("webapp"),
   ...sourceFiles
@@ -41,6 +43,7 @@ const webFiles = [
     .map((p) => p.replace("packages/webapp/public/", webPrefix)),
   ...integrationsFiles,
 ];
+
 function archive(path: string, entries: [string, string][]) {
   const data: Zippable = {};
   for (const [name, file] of entries)
@@ -55,6 +58,7 @@ function archive(path: string, entries: [string, string][]) {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
+
 function source() {
   mkdirSync(integrations, { recursive: true });
   const temp = mkdtempSync(join(tmpdir(), "amarre-source-")),
@@ -68,7 +72,9 @@ function source() {
     rmSync(staging, { recursive: true, force: true });
   }
 }
+
 const cliName = "amarre.tgz";
+
 function cli() {
   mkdirSync(artifacts, { recursive: true });
   const temp = mkdtempSync(join(artifacts, ".cli-"));
@@ -111,6 +117,7 @@ function cli() {
     rmSync(temp, { recursive: true, force: true });
   }
 }
+
 for (const target of process.argv.slice(2)) {
   switch (target) {
     case "source":

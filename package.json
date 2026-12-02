@@ -19,12 +19,13 @@
     "package:portable": "pnpm run build:app && node packages/tooling/offline.ts && node packages/tooling/package-source.ts portable",
     "typecheck": "pnpm -r --if-present run typecheck",
     "lint": "oxlint --deny-warnings .",
-    "format": "oxfmt --write .",
+    "format": "oxlint -A all -D @stylistic/padding-line-between-statements -D @stylistic/lines-between-class-members --fix . && oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test": "pnpm -r --if-present run test",
     "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm test"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "6.0.1",
     "@types/node": "22.19.15",
     "esbuild": "0.28.2",
     "oxfmt": "0.79.0",

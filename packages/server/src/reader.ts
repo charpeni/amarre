@@ -4,6 +4,7 @@ import { AppError, bytes, type JsonObject } from "./core.js";
 
 const instagramHosts = new Set(["instagram.com", "www.instagram.com", "m.instagram.com"]);
 const instagramPath = /^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]{1,80})\/?$/;
+
 export function identify(input: unknown) {
   const error = new AppError("Enter a link to an Instagram post or reel, or an X status.");
   if (typeof input !== "string" || input.length > 2500) throw error;
@@ -44,6 +45,7 @@ export function identify(input: unknown) {
   }
   throw error;
 }
+
 export function mediaHost(u: URL) {
   return (
     u.protocol === "https:" &&
@@ -53,14 +55,17 @@ export function mediaHost(u: URL) {
     /(^|\.)(cdninstagram\.com|fbcdn\.net|twimg\.com)$/.test(u.hostname)
   );
 }
+
 export async function checkedFetch(initial: string, media = false) {
   if (!media) return fetchBody(initial, false, AbortSignal.timeout(8000));
   const controller = new AbortController();
   let timer: NodeJS.Timeout;
+
   function progress() {
     clearTimeout(timer);
     timer = setTimeout(() => controller.abort(), 60000);
   }
+
   progress();
   try {
     return await fetchBody(initial, true, controller.signal, progress);
@@ -68,6 +73,7 @@ export async function checkedFetch(initial: string, media = false) {
     clearTimeout(timer!);
   }
 }
+
 async function fetchBody(
   initial: string,
   media: boolean,
@@ -113,11 +119,13 @@ async function fetchBody(
   }
   throw new AppError("Too many platform redirects.", 422);
 }
+
 export interface Asset {
   kind: "image" | "video";
   url: string;
   id?: string;
 }
+
 export interface Post {
   url: string;
   body: string;
@@ -127,11 +135,13 @@ export interface Post {
   video?: boolean;
   warnings?: string[];
 }
+
 const clean = (s: string) =>
   s
     .replace(/\r\n?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
 function result(
   url: string,
   caption: string,
@@ -166,6 +176,7 @@ function result(
     ...(include ? { assets, video } : {}),
   };
 }
+
 function embed(html: string, platform: string) {
   const out = {
     caption: "",
@@ -174,7 +185,9 @@ function embed(html: string, platform: string) {
     meta: new Map<string, string>(),
     context: {} as JsonObject,
   };
+
   type Node = DefaultTreeAdapterTypes.Node;
+
   const pending: { node: Node; mode: string }[] = [{ node: parse(html), mode: "" }];
   while (pending.length) {
     const item = pending.pop()!;
@@ -219,6 +232,7 @@ function embed(html: string, platform: string) {
   }
   return out;
 }
+
 async function instagram(code: string, url: string, include: boolean) {
   const page = embed((await checkedFetch(url + "embed/captioned/")).body.toString(), "Instagram");
   let { caption, author } = page;
@@ -264,6 +278,7 @@ async function instagram(code: string, url: string, include: boolean) {
   }
   return result(url, caption, author.trim(), descriptions, assets, video, include);
 }
+
 async function xPost(code: string, url: string, include: boolean) {
   try {
     const data = JSON.parse(
@@ -336,6 +351,7 @@ async function xPost(code: string, url: string, include: boolean) {
     include,
   );
 }
+
 export async function readPost(raw: unknown, include = false): Promise<Post> {
   let post = identify(raw);
   if (post.source === "share") {

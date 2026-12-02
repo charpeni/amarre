@@ -23,6 +23,7 @@ export function ollamaUrl(value: unknown) {
     throw new AppError("Use an Ollama server address without a path or credentials.");
   return u.origin;
 }
+
 const networks = new BlockList();
 for (const [ip, bits] of [
   ["127.0.0.0", 8],
@@ -34,11 +35,13 @@ for (const [ip, bits] of [
   networks.addSubnet(ip, bits);
 networks.addAddress("::1", "ipv6");
 networks.addSubnet("fc00::", 7, "ipv6");
+
 export function privateAddress(ip: string) {
   return (
     !ip.toLowerCase().startsWith("::ffff:") && networks.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4")
   );
 }
+
 async function request(
   server: unknown,
   path: string,
@@ -121,11 +124,13 @@ async function request(
   }
   throw new AppError("Could not reach the local Ollama server. Check its address and connection.");
 }
+
 function localName(name: unknown) {
   return (
     typeof name === "string" && /^[\w][\w.:/-]{0,199}$/.test(name) && !/(?:^|:|-)cloud$/i.test(name)
   );
 }
+
 export async function ollamaModels(url: unknown) {
   const list = (await request(url, "/api/tags")).models;
   if (!Array.isArray(list)) throw new AppError("The server did not return an Ollama model list.");
@@ -133,6 +138,7 @@ export async function ollamaModels(url: unknown) {
     .filter((m) => m && localName(m.name) && !m.remote_host && !m.remote_model)
     .map((m) => m.name);
 }
+
 export async function checkModel(url: string, model: unknown) {
   if (!localName(model)) throw new AppError("Choose an installed local Ollama model.");
   const info = await request(url, "/api/show", { model });
@@ -146,6 +152,7 @@ export async function checkModel(url: string, model: unknown) {
   if (info.capabilities && !info.capabilities.includes("completion"))
     throw new AppError("Choose an Ollama model that can generate text.");
 }
+
 export async function ollamaSummary(
   url: string,
   model: string,

@@ -10,9 +10,11 @@ export const suggestions = {
   chatgpt: ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"],
   ollama: ["qwen3:4b", "qwen2.5:7b", "qwen3:8b"],
 };
+
 export const defaults = Object.fromEntries(
   Object.entries(suggestions).map(([provider, ids]) => [provider, ids[0]]),
 );
+
 const catalogs = {
   openai: "https://api.openai.com/v1/models",
   anthropic: "https://api.anthropic.com/v1/models?limit=1000",
@@ -20,11 +22,15 @@ const catalogs = {
   "opencode-go": "https://opencode.ai/inference/go/v1/models",
   glm: "https://api.z.ai/api/paas/v4/models",
 };
+
 export const modelId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
 type ApiProvider = keyof typeof catalogs;
+
 export function apiProvider(value: unknown): value is ApiProvider {
   return typeof value === "string" && Object.hasOwn(catalogs, value);
 }
+
 function suitable(provider: ApiProvider, id: string, type: unknown) {
   switch (provider) {
     case "opencode-go":
@@ -47,6 +53,7 @@ function suitable(provider: ApiProvider, id: string, type: unknown) {
       );
   }
 }
+
 export async function fetchCatalog(provider: ApiProvider, key: string) {
   const url = catalogs[provider];
   const headers: Record<string, string> = {};

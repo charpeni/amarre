@@ -4,11 +4,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
+
 const rules = readFileSync(join(root, ".dockerignore"), "utf8")
   .split(/\r?\n/)
   .filter((line) => line && !line.startsWith("#"));
 if (rules.shift() !== "**")
   throw new Error("Release inputs must be explicitly listed in .dockerignore.");
+
 export const sourceFiles = rules.map((rule) => {
   // Docker uses [[] to match the opening bracket in Astro route filenames.
   const path = rule.slice(1).replaceAll("[[]", "[");

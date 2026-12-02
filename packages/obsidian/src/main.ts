@@ -25,6 +25,7 @@ interface Connection {
   origin: string;
   token: string;
 }
+
 interface Resolution {
   file: TFile;
   mode: "vault" | "server";
@@ -84,6 +85,7 @@ class AmarreSync extends Plugin {
       this.registerInterval(window.setInterval(() => this.sync(false), 60000));
     });
   }
+
   onunload() {
     this.stopped = true;
   }
@@ -112,10 +114,12 @@ class AmarreSync extends Plugin {
     }
     return response.json;
   }
+
   private api<T>(path: string, data?: object): Promise<T> {
     if (!this.connection) throw Error("Pair this vault in Amarre Sync settings.");
     return this.request<T>(this.connection.origin, path, data, this.connection.token);
   }
+
   async pair(address: string, code: string) {
     if (this.running) throw Error("Wait for the current sync to finish.");
     const url = new URL(address);
@@ -141,6 +145,7 @@ class AmarreSync extends Plugin {
       if (!vault.getAbstractFileByPath(parent)) await vault.createFolder(parent);
     }
   }
+
   private async topicFiles(topics: string[]) {
     const vault = this.app.vault;
     for (const topic of topics) {
@@ -150,6 +155,7 @@ class AmarreSync extends Plugin {
       }
     }
   }
+
   async sync(notify: boolean, resolution?: Resolution) {
     if (this.running || this.stopped || !this.connection) {
       if (notify)
@@ -263,6 +269,7 @@ class SyncSettings extends PluginSettingTab {
   ) {
     super(app, plugin);
   }
+
   display() {
     const { containerEl, plugin } = this;
     containerEl.empty();

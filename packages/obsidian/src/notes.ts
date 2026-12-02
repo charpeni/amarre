@@ -1,9 +1,11 @@
 import { parseYaml, stringifyYaml } from "obsidian";
 
 export const entriesDirectory = "Amarre/Entries";
+
 export const topicsDirectory = "Amarre/Topics";
 
 import type { FieldValues as Fields, SyncDocument as Entry } from "@amarre/contracts";
+
 export type { SyncDocument as Entry } from "@amarre/contracts";
 
 type Properties = Record<string, unknown> & { amarre_id: string };
@@ -24,6 +26,7 @@ export function readNote(text: string): LinkedNote | null {
     .replace(/\r\n/g, "\n")
     .replace(/^\n/, "")
     .replace(/\n$/, "");
+
   function list(value: unknown, name: string): string[] {
     if (value == null) return [];
     if (typeof value === "string") return value ? [value] : [];
@@ -32,6 +35,7 @@ export function readNote(text: string): LinkedNote | null {
     }
     return value;
   }
+
   return {
     properties: { ...properties, amarre_id: properties.amarre_id },
     fields: {

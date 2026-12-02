@@ -13,6 +13,7 @@ export interface FieldValues {
   takeaways: string[];
   question: string;
 }
+
 export interface SyncDocument {
   id: string;
   revision: string;

@@ -16,15 +16,18 @@ export function initExamplePicker(
     for (const option of options)
       option.setAttribute("aria-checked", String(option.dataset.choice === id));
   }
+
   function openMenu() {
     menu.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     options.find((option) => option.dataset.choice === selected)?.focus();
   }
+
   function closeMenu() {
     menu.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
   }
+
   display(initial);
   trigger.disabled = false;
   trigger.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));

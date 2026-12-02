@@ -31,6 +31,7 @@ const paths: Record<string, string> = {
   return: '<path d="m8 7-5 5 5 5m-5-5h12a5 5 0 0 0 5-5V4"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
 };
+
 export function icon(name: string, size = 18) {
   return (
     '<svg class="icon" width="' +
@@ -42,7 +43,9 @@ export function icon(name: string, size = 18) {
     "</svg>"
   );
 }
+
 export const slackLogo =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><g fill="#36c5f0"><rect x="2" y="8" width="9" height="4.3" rx="2.1"/><circle cx="8.9" cy="4.9" r="2.1"/></g><g fill="#2eb67d"><rect x="12" y="2" width="4.3" height="9" rx="2.1"/><circle cx="19.4" cy="8.9" r="2.1"/></g><g fill="#ecb22e"><rect x="13" y="12.7" width="9" height="4.3" rx="2.1"/><circle cx="15.1" cy="19.7" r="2.1"/></g><g fill="#e01e5a"><rect x="7.2" y="13" width="4.3" height="9" rx="2.1"/><circle cx="4.2" cy="15.1" r="2.1"/></g></svg>';
+
 export const obsLogo =
   '<svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path fill="#7953c7" d="m14 1 6 6-1 6 2 5-8 5-8-3-2-6 5-8z"/><path fill="#ad8bea" d="m14 1 1 7-5 4-2-6z"/><path fill="#8762d6" d="m15 8 5-1-1 6 2 5-6-4z"/><path fill="#543a96" d="m10 12 5 2-2 9-8-3z"/><path fill="#694cb1" d="m15 14 6 4-8 5z"/></svg>';

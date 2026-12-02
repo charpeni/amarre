@@ -29,11 +29,13 @@ const post = {
   author: "private author",
   hasDescriptions: false,
 };
+
 function context(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "amarre-provider-"));
   t.after(() => rmSync(dir, { recursive: true }));
   return { dir, settings: new Settings(dir) };
 }
+
 function intercept(
   t: TestContext,
   fn: (url: string, init: RequestInit) => Promise<Response> | Response,
@@ -42,6 +44,7 @@ function intercept(
     fn(String(url), init),
   );
 }
+
 function prepare(s: Settings) {
   return makeEntry(
     post.url,
@@ -51,6 +54,7 @@ function prepare(s: Settings) {
     async () => post,
   );
 }
+
 test("the queue regenerates from saved evidence when the post is offline and excludes cleared pasted text", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "amarre-offline-retry-"));
   const { collection, settings } = application(dir);
@@ -100,6 +104,7 @@ test("the queue regenerates from saved evidence when the post is offline and exc
   assert.ok(!input.includes("Removed draft"));
   assert.deepEqual(result.evidence, prior.evidence.slice(0, 2));
 });
+
 test("settings upgrade retains prior choices and keeps credentials private", async (t) => {
   const { settings: s } = context(t);
   assert.equal(s.status().speech, "off");
@@ -121,6 +126,7 @@ test("settings upgrade retains prior choices and keeps credentials private", asy
   assert.ok(!readFileSync(s.path, "utf8").includes("new-provider-key"));
   assert.ok(!readFileSync(s.path, "utf8").includes("speech-only"));
 });
+
 test("API summaries send bounded excerpts, use provider formats, and redact failures", async (t) => {
   const { settings: s } = context(t);
   let reply: unknown,
@@ -194,6 +200,7 @@ test("API summaries send bounded excerpts, use provider formats, and redact fail
   reply = { status: "failed" };
   assert.equal((await prepare(s)).method, "Source excerpt");
 });
+
 test("Ollama stays on a validated local address and rechecks model locality on each capture", async (t) => {
   const { settings: s } = context(t);
   let remote = false;
@@ -290,6 +297,7 @@ test("media transfers may outlast a minute while progressing, and abort after a 
   t.mock.timers.tick(60001);
   await stalled;
 });
+
 test("ChatGPT PKCE, signed identity, consent, refresh, completed event and offline disconnect", async (t) => {
   const { settings: s, dir } = context(t);
   const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -374,6 +382,7 @@ test("ChatGPT PKCE, signed identity, consent, refresh, completed event and offli
   assert.deepEqual(Object.keys(saved.profiles[client]).sort(), ["email", "subject"]);
   assert.equal(s.status().backgroundConsent, false);
 });
+
 test("public readers preserve caption, entities, carousel media, and share identity", async (t) => {
   const code = "Example";
   const ig = "https://www.instagram.com/p/" + code + "/";

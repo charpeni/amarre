@@ -4,8 +4,11 @@ import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
 export const engine = resolve(process.env.AMARRE_ENGINE || join(root, ".engine"));
+
 export const dataDirectory = resolve(process.env.AMARRE_DATA || join(root, ".amarre"));
+
 export class AppError extends Error {
   constructor(
     message: string,
@@ -14,6 +17,7 @@ export class AppError extends Error {
     super(message);
   }
 }
+
 const systemErrorCodes = new Set([
   "EACCES",
   "ENOENT",
@@ -31,6 +35,7 @@ const systemErrorCodes = new Set([
   "UND_ERR_HEADERS_TIMEOUT",
   "UND_ERR_BODY_TIMEOUT",
 ]);
+
 function failureCategory(error: unknown) {
   if (!(error instanceof Error)) return "unexpected error";
   if (error instanceof AppError) return "application error " + error.status;
@@ -55,28 +60,36 @@ function failureCategory(error: unknown) {
   if (error instanceof ReferenceError) return "reference error";
   return "unexpected error";
 }
+
 // Only call with a registered route pattern or a fixed operation name.
 export function logFailure(operation: string, error: unknown) {
   console.error(operation + " (" + failureCategory(error) + ")");
 }
+
 // Third-party JSON is checked at the point where each value is consumed.
 export type JsonObject = Record<string, any>;
+
 export function object(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
 export function identifier() {
   return randomUUID().replaceAll("-", "");
 }
+
 export function hash(raw: string) {
   return createHash("sha256").update(raw).digest();
 }
+
 export function equal(a: unknown, b: string) {
   return typeof a === "string" && timingSafeEqual(hash(a), hash(b));
 }
+
 export function readJson<T>(path: string, fallback: T): T {
   if (!existsSync(path)) return fallback;
   return JSON.parse(readFileSync(path, "utf8"));
 }
+
 export function privateFile(path: string, value: string) {
   const temporary = path + "." + identifier() + ".tmp";
   try {
@@ -86,9 +99,11 @@ export function privateFile(path: string, value: string) {
     rmSync(temporary, { force: true });
   }
 }
+
 export function writeJson(path: string, value: unknown) {
   privateFile(path, JSON.stringify(value));
 }
+
 export async function bytes(
   response: Response,
   limit: number,
@@ -113,6 +128,7 @@ export async function bytes(
   }
   return Buffer.concat(chunks);
 }
+
 export async function requestText(
   url: string,
   init: RequestInit = {},
@@ -130,9 +146,11 @@ export async function requestText(
   }
   return (await bytes(response, limit)).toString("utf8");
 }
+
 // Serialize read-modify-write operations that span asynchronous provider calls.
 export class Serial {
   private tail: Promise<unknown> = Promise.resolve();
+
   run<T>(task: () => Promise<T>): Promise<T> {
     const next = this.tail.then(task);
     this.tail = next.catch(() => {});

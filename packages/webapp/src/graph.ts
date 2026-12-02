@@ -1,5 +1,6 @@
 import { topicGraph, type Note } from "./knowledge.js";
 import { broadTags, broadTagName, mapTopics } from "./broad-tags.js";
+
 const entities: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -7,7 +8,9 @@ const entities: Record<string, string> = {
   '"': "&quot;",
   "'": "&#39;",
 };
+
 export const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (c) => entities[c]);
+
 export function noteTags(topics: string[]) {
   const areas = broadTags(topics);
   const specific = mapTopics(topics).filter((topic) => !broadTagName(topic));
@@ -34,7 +37,9 @@ export function noteTags(topics: string[]) {
     "</div>"
   );
 }
+
 type Point = [number, number];
+
 const layout: Record<string, Point> = {
   memory: [61, 82],
   learning: [159, 106],
@@ -44,6 +49,7 @@ const layout: Record<string, Point> = {
   habits: [252, 154],
   creativity: [118, 38],
 };
+
 export function graph(
   notes: ReadonlyArray<Pick<Note, "id" | "title" | "topics">>,
   { mini = false, selected = "" } = {},

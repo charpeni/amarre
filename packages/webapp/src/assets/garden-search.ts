@@ -1,6 +1,7 @@
 // A text action at rest, an inline search field while editing.
 class GardenSearch extends HTMLElement {
   private releaseViewport?: () => void;
+
   connectedCallback() {
     if (this.firstElementChild) return;
     this.innerHTML = `
@@ -74,8 +75,10 @@ class GardenSearch extends HTMLElement {
       trigger.setAttribute("aria-expanded", "true");
     }
   }
+
   disconnectedCallback() {
     this.releaseViewport?.();
   }
 }
+
 if (!customElements.get("garden-search")) customElements.define("garden-search", GardenSearch);

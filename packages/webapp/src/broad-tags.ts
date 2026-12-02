@@ -48,9 +48,11 @@ const lookup = new Map<string, string>();
 const broadNames = new Map(
   [...Object.keys(families), "Other"].map((name) => [name.toLowerCase(), name]),
 );
+
 export function broadTagName(topic: string) {
   return broadNames.get(topic.trim().toLowerCase());
 }
+
 for (const [name, aliases] of Object.entries(families))
   for (const tag of [name, ...aliases]) lookup.set(tag.toLowerCase(), name);
 

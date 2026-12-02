@@ -14,7 +14,9 @@ export const getStaticPaths = (() =>
     props: { page },
   }))
 ) satisfies GetStaticPaths;
+
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
 const { page } = Astro.props;
 const { body: Content, toc } = await page.data.load();
 const tree = await source.serializePageTree(source.getPageTree());

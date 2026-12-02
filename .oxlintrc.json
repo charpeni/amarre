@@ -1,6 +1,54 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": { "correctness": "error" },
+  "jsPlugins": ["@stylistic/eslint-plugin"],
+  "rules": {
+    "@stylistic/padding-line-between-statements": [
+      "error",
+      {
+        "blankLine": "always",
+        "prev": [
+          "import",
+          "export",
+          "function",
+          "class",
+          "interface",
+          "type",
+          "enum",
+          {
+            "selector": "Program > VariableDeclaration:has(> VariableDeclarator > ArrowFunctionExpression)"
+          }
+        ],
+        "next": "*"
+      },
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": [
+          "export",
+          "function",
+          "class",
+          "interface",
+          "type",
+          "enum",
+          {
+            "selector": "Program > VariableDeclaration:has(> VariableDeclarator > ArrowFunctionExpression)"
+          },
+          { "selector": "Program > ExpressionStatement[expression.callee.name='test']" }
+        ]
+      },
+      { "blankLine": "any", "prev": "import", "next": "import" }
+    ],
+    "@stylistic/lines-between-class-members": [
+      "error",
+      {
+        "enforce": [
+          { "blankLine": "always", "prev": "method", "next": "*" },
+          { "blankLine": "always", "prev": "field", "next": "method" }
+        ]
+      }
+    ]
+  },
   "ignorePatterns": [
     "**/node_modules/**",
     "**/dist/**",

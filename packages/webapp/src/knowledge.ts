@@ -160,12 +160,14 @@ export function postURL(raw: string): PostLink | null {
     return null;
   }
 }
+
 export function urlKey(url: string) {
   const p = postURL(url);
   if (!p) return "";
   if (p.source === "X") return "x/" + p.url.split("/").at(-1);
   return p.url.includes("/share/") ? p.url : "instagram/" + p.url.split("/").filter(Boolean).at(-1);
 }
+
 export function topicsFrom(text: string) {
   const clean = text
     .split(",")
@@ -178,6 +180,7 @@ export function topicsFrom(text: string) {
     .filter(Boolean);
   return [...new Map(clean.map((t) => [t.toLowerCase(), t])).values()].slice(0, 8);
 }
+
 function defaultQuestion(body: string, topics: string[]) {
   const definition = body
     .trim()
@@ -186,6 +189,7 @@ function defaultQuestion(body: string, topics: string[]) {
   if (topics.length) return "What does this post teach you about " + topics[0] + "?";
   return "What idea did you want to remember from this post?";
 }
+
 export function suggestedTopics(body: string, known: string[]) {
   const words = body.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || [];
   const text = " " + words.join(" ") + " ";
@@ -193,6 +197,7 @@ export function suggestedTopics(body: string, known: string[]) {
   const hashtags = [...body.matchAll(/(?:^|\s)#([\p{L}][\p{L}\p{N}_-]{1,49})/gu)].map((m) => m[1]);
   return topicsFrom([...matches, ...hashtags].join(","));
 }
+
 export function makeNote(
   link: PostLink,
   title: string,
@@ -225,6 +230,7 @@ export function makeNote(
     sample: false,
   };
 }
+
 export function importMessages(raw: string): Note[] {
   let groups: string[];
   const trimmed = raw.trim();
@@ -279,6 +285,7 @@ export function importMessages(raw: string): Note[] {
   }
   return notes;
 }
+
 export function topicGraph(notes: ReadonlyArray<Pick<Note, "topics">>) {
   const topics = new Map<string, { key: string; name: string; count: number }>();
   const edges = new Map<string, { pair: [string, string]; count: number }>();

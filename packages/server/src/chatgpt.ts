@@ -11,11 +11,13 @@ import {
   requestText,
   type JsonObject,
 } from "./core.js";
+
 const auth = "https://auth.openai.com",
   resource = "https://api.openai.com/v1",
   callback = "http://127.0.0.1:1455/auth/callback",
   scope = "chatgpt.tokens.use.direct";
 const nonce = () => randomBytes(40).toString("base64url");
+
 type Account = {
   subject: string;
   email: string;
@@ -25,7 +27,9 @@ type Account = {
   scope?: string;
   expires?: number;
 };
+
 type Store = { active: string; profiles: Record<string, Account> };
+
 async function exchange(fields: Record<string, string>) {
   return JSON.parse(
     await requestText(
@@ -36,12 +40,14 @@ async function exchange(fields: Record<string, string>) {
     ),
   );
 }
+
 export function responseText(reply: JsonObject) {
   for (const item of reply.output ?? [])
     for (const part of item.content ?? [])
       if (part.type === "output_text") return JSON.parse(part.text);
   throw new AppError("The provider returned an incomplete field note.");
 }
+
 export class ChatGPT {
   private file: string;
   private host: string;
@@ -54,13 +60,16 @@ export class ChatGPT {
     session: string;
     until: number;
   };
+
   constructor(directory: string) {
     this.file = join(directory, "chatgpt-account.json");
     this.host = join(directory, "chatgpt-host.json");
   }
+
   private accounts() {
     return readJson<Store>(this.file, { active: "", profiles: {} });
   }
+
   status() {
     const { active, profiles } = this.accounts();
     return {
@@ -72,6 +81,7 @@ export class ChatGPT {
       })),
     };
   }
+
   start(account: unknown, session: string) {
     const store = this.accounts();
     if (typeof account !== "string" || (account && !Object.hasOwn(store.profiles, account)))
@@ -107,6 +117,7 @@ export class ChatGPT {
     if (!account) params.set("agent_name_hint", "Amarre");
     return { url: auth + "/api/accounts/authorize?" + params, state: a.state };
   }
+
   finish(query: URLSearchParams, paired: (s: string) => boolean | Promise<boolean>) {
     return this.lock.run(async () => {
       const a = this.attempt;
@@ -176,6 +187,7 @@ export class ChatGPT {
       }
     });
   }
+
   private access(expected?: string) {
     return this.lock.run(async () => {
       const store = this.accounts();
@@ -208,6 +220,7 @@ export class ChatGPT {
       return a.access_token;
     });
   }
+
   async models() {
     const token = await this.access();
     try {
@@ -226,6 +239,7 @@ export class ChatGPT {
       throw new AppError("Could not load models for this ChatGPT account.");
     }
   }
+
   disconnect() {
     return this.lock.run(async () => {
       this.attempt = undefined;
@@ -256,6 +270,7 @@ export class ChatGPT {
       }
     });
   }
+
   async summary(
     model: string,
     instructions: string,

@@ -63,23 +63,28 @@ export class Picker extends HTMLElement {
   disconnectedCallback() {
     this.close();
   }
+
   override focus(options?: FocusOptions) {
     this.trigger.focus(options);
   }
+
   get value() {
     return this.selected;
   }
+
   set value(value: string) {
     const match = this.choices.find((o) => o.value === value);
     this.selected = match?.value ?? "";
     this.trigger.textContent =
       match?.label ?? this.getAttribute("placeholder") ?? "Choose an option";
   }
+
   set disabled(value: boolean) {
     this.toggleAttribute("disabled", value);
     this.trigger.disabled = value || !this.choices.length;
     if (this.trigger.disabled) this.close();
   }
+
   setOptions(options: Choice[], value = options[0]?.value ?? "") {
     const highlighted = this.opened ? this.choices[this.active]?.value : undefined;
     this.close();
@@ -210,4 +215,5 @@ export class Picker extends HTMLElement {
     event.preventDefault();
   }
 }
+
 customElements.define("amarre-picker", Picker);

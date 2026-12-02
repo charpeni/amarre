@@ -16,13 +16,16 @@ import {
   validate,
   type Row,
 } from "./sync.js";
+
 export type Stage = (label: string) => Promise<void>;
+
 type Process = (
   url: string,
   supplied: string,
   stage: Stage,
   savedEvidence: Evidence[],
 ) => Promise<JsonObject>;
+
 export class Collection {
   readonly db: DatabaseSync;
   readonly access: Access;
@@ -31,6 +34,7 @@ export class Collection {
   private active = false;
   private stopped = false;
   private timer?: NodeJS.Timeout;
+
   constructor(
     directory: string,
     private processEntry: Process,
@@ -44,14 +48,17 @@ export class Collection {
     // After startup the HTTP server and inbox worker wait asynchronously for locks.
     db.exec("PRAGMA busy_timeout=0");
   }
+
   private rows(sql: string, ...params: string[]) {
     return this.db.prepare(sql).all(...params) as unknown as Row[];
   }
+
   private row(sql: string, id?: string) {
     return this.db.prepare(sql).get(...(id === undefined ? [] : [id])) as unknown as
       | Row
       | undefined;
   }
+
   capture(input: unknown) {
     const shared = Array.isArray(input)
       ? input.filter((v) => typeof v === "string").join(" ")
@@ -84,6 +91,7 @@ export class Collection {
     }
     throw new AppError("The share did not contain an Instagram post, Reel, or X status link.");
   }
+
   snapshot(since: string | null, delta: boolean) {
     return transaction(
       this.db,
@@ -144,11 +152,13 @@ export class Collection {
       "DEFERRED",
     );
   }
+
   documents() {
     return this.rows("SELECT * FROM entries WHERE state='Ready' ORDER BY created").map((r) =>
       document(r),
     );
   }
+
   update(data: JsonObject) {
     if (typeof data.id !== "string") throw new AppError("Choose a linked entry.");
     return transaction(this.db, () => {
@@ -160,6 +170,7 @@ export class Collection {
       return result.document;
     });
   }
+
   topics(id: unknown, topics: unknown) {
     validate("topics", topics);
     transaction(this.db, () => {
@@ -173,6 +184,7 @@ export class Collection {
       this.db.prepare("UPDATE entries SET result=? WHERE id=?").run(JSON.stringify(result), row.id);
     });
   }
+
   retry({ id, text, sourceRevision, replaceRevision }: JsonObject) {
     if (text !== undefined && (typeof text !== "string" || text.length > 30000))
       throw new AppError("Source text must be under 30,000 characters.");
@@ -214,6 +226,7 @@ export class Collection {
     });
     this.wake();
   }
+
   private finish(row: Row, incoming: JsonObject) {
     transaction(this.db, () => {
       let { url = row.url, ...entry } = incoming;
@@ -259,6 +272,7 @@ export class Collection {
         );
     });
   }
+
   private async persist<T>(op: () => T) {
     for (;;) {
       try {
@@ -279,15 +293,18 @@ export class Collection {
       }
     }
   }
+
   wake() {
     if (this.active || this.stopped) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.work(), 0);
   }
+
   stop() {
     this.stopped = true;
     clearTimeout(this.timer);
   }
+
   private async work() {
     this.active = true;
     try {

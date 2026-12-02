@@ -62,6 +62,7 @@ test("existing collection and pairing credentials survive the migration", () => 
     rmSync(dir, { recursive: true });
   }
 });
+
 test("merge keeps edited and legacy fields, previous evidence and successful summaries", () => {
   const old = {
     title: "My title",
@@ -115,6 +116,7 @@ test("merge keeps edited and legacy fields, previous evidence and successful sum
   };
   assert.equal(merge(unicodeLegacy, fresh).summary, fresh.summary);
 });
+
 test("partial media retries replace evidence for the recovered attachment only", () => {
   for (const kind of ["Transcript", "On-screen text"]) {
     const first = { kind, attachmentId: "media:A", text: "Same words" };
@@ -308,6 +310,7 @@ test("paired HTTP workflow, durable queue, field changes, Obsidian reconciliatio
   ]);
   assert.deepEqual(setup.map((r) => r.status).sort(), [200, 409]);
   assert.match(await (await call("/", undefined, browser)).text(), /id="nav"/);
+
   async function settled() {
     for (let i = 0; i < 300; i++) {
       const snap = await (await call("/api/field", undefined, browser)).json();
@@ -317,6 +320,7 @@ test("paired HTTP workflow, durable queue, field changes, Obsidian reconciliatio
     }
     throw Error("Queue did not settle.");
   }
+
   const first = await settled();
   const original = (await (await call("/api/obsidian", undefined, browser)).json()).entries[0];
   assert.deepEqual(

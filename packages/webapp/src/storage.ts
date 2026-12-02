@@ -1,4 +1,5 @@
 export const notesKey = "amarre-learning-desk.v1";
+
 export const ownerKey = "amarre.local.owner.v1";
 
 // Move only this origin's two known keys. Existing Amarre values always take precedence.

@@ -8,6 +8,7 @@ const safeName = (s: string) =>
     .trim()
     .replace(/^[.]+|[. ]+$/g, "") || "Untitled";
 const utf8 = new TextEncoder();
+
 function exportName(base: string, suffix: string) {
   let name = "",
     bytes = utf8.encode(suffix + ".md").length;
@@ -18,6 +19,7 @@ function exportName(base: string, suffix: string) {
   }
   return name.replace(/[. ]+$/, "") + suffix;
 }
+
 function uniqueNames(items: [string, string][]) {
   const used = new Set<string>(),
     names = new Map<string, string>();
@@ -32,6 +34,7 @@ function uniqueNames(items: [string, string][]) {
   }
   return names;
 }
+
 export function vaultFiles(notes: Note[]) {
   const { topics } = topicGraph(notes);
   const topicNames = uniqueNames(topics.map((t) => [t.key, t.name]));
@@ -73,6 +76,7 @@ export function vaultFiles(notes: Note[]) {
   }
   return files;
 }
+
 // Stored ZIP entries keep the Markdown readable with standard archive tools.
 export function zipFiles(files: ReadonlyMap<string, string>) {
   const encode = new TextEncoder(),
@@ -82,10 +86,12 @@ export function zipFiles(files: ReadonlyMap<string, string>) {
     for (let i = 0; i < 8; i++) x = x & 1 ? (x >>> 1) ^ 0xedb88320 : x >>> 1;
     return x >>> 0;
   });
+
   function header(length: number) {
     const bytes = new Uint8Array(length);
     return { bytes, view: new DataView(bytes.buffer) };
   }
+
   let offset = 0,
     size = 0;
   for (const [path, content] of files) {
@@ -130,6 +136,7 @@ export function zipFiles(files: ReadonlyMap<string, string>) {
   v.setUint32(16, offset, true);
   return new Blob([...chunks, ...directory, end.bytes], { type: "application/zip" });
 }
+
 export function download(blob: Blob, name: string) {
   const a = document.createElement("a"),
     url = URL.createObjectURL(blob);

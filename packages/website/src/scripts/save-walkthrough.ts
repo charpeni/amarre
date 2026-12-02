@@ -88,12 +88,14 @@ if (demo && picker) {
     );
     steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i === stage)));
   }
+
   function updatePlayer() {
     const label = playing ? "Pause" : finished ? "Replay" : "Play";
     play.querySelector("span")!.textContent = label;
     play.setAttribute("aria-label", label + " walkthrough");
     demo!.classList.toggle("playing", playing);
   }
+
   function pause() {
     if (playing) remaining = Math.max(0, remaining - (performance.now() - started));
     window.clearTimeout(timer);
@@ -101,6 +103,7 @@ if (demo && picker) {
     playing = false;
     updatePlayer();
   }
+
   function advance() {
     started = performance.now();
     timer = window.setTimeout(() => {
@@ -113,6 +116,7 @@ if (demo && picker) {
       }
     }, remaining);
   }
+
   function start() {
     sceneGroup.setAttribute("aria-live", "off");
     if (finished) show(0);
@@ -126,7 +130,9 @@ if (demo && picker) {
     updatePlayer();
     advance();
   }
+
   const words = groups.map((group) => group.dataset.example!);
+
   function selectExample(id: string) {
     const index = words.indexOf(id);
     if (index < 0) return;
@@ -165,17 +171,20 @@ if (demo && picker) {
     if (playing) pause();
     else start();
   });
+
   function restart() {
     pause();
     finished = false;
     show(0);
     start();
   }
+
   heroPlay.addEventListener("click", restart);
   send.addEventListener("click", () => {
     dismissCue();
     restart();
   });
+
   function seek(index: number) {
     pause();
     finished = false;
@@ -183,6 +192,7 @@ if (demo && picker) {
     show(index);
     updatePlayer();
   }
+
   steps.forEach((step, stage) =>
     step.addEventListener("click", () => {
       seek(frames.findIndex((frame) => frame.stage === stage));

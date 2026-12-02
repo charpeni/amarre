@@ -54,6 +54,7 @@ test("explicit model install resumes a partial file, serializes concurrent write
   assert.ok(!existsSync(target));
   assert.ok(!existsSync(target + ".part"));
 });
+
 test("ElevenLabs receives the extracted audio with its own key", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "amarre-speech-test-"));
   t.after(() => rmSync(dir, { recursive: true }));
@@ -82,6 +83,7 @@ test("ElevenLabs receives the extracted audio with its own key", async (t) => {
   assert.equal(await transcribe(settings.current(), file), "Words");
   assert.ok(checked);
 });
+
 test("worker retries a locked final write without rerunning inference", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "amarre-lock-test-"));
   let runs = 0;

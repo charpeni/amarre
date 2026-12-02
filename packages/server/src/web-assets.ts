@@ -5,7 +5,9 @@ import type { Context } from "hono";
 import { AppError, root } from "./core.js";
 
 const dist = join(root, "packages/webapp/dist");
+
 export const pages = ["/", "/index.html", "/Amarre.html", "/setup.html", "/settings", "/pair.html"];
+
 export const pairingAssets = [
   "/pair.js",
   "/painting.js",
@@ -18,6 +20,7 @@ export const pairingAssets = [
   "/assets/source-sans-3-latin-wght-normal.woff2",
   "/assets/spectral-latin-400-normal.woff2",
 ];
+
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
@@ -32,6 +35,7 @@ const mime: Record<string, string> = {
   ".zip": "application/zip",
   ".md": "text/plain; charset=utf-8",
 };
+
 export function appPage(c: Context, name: "index" | "setup", state: unknown) {
   const template = readFileSync(join(dist, name + ".html"), "utf8");
   // Text from saved posts must remain inert even if it contains a closing script tag.
@@ -60,6 +64,7 @@ function file(c: Context, path: string) {
   if (c.req.method === "HEAD") return c.body(null);
   return c.body(Readable.toWeb(createReadStream(path)) as ReadableStream<Uint8Array>);
 }
+
 export function asset(c: Context, path = c.req.path) {
   let decoded;
   try {
@@ -72,6 +77,7 @@ export function asset(c: Context, path = c.req.path) {
     throw new AppError("File not found.", 404);
   return file(c, filename);
 }
+
 export function about(c: Context) {
   const site = (process.env.AMARRE_SITE_URL?.trim() || "https://amarre.link").replace(/\/+$/, "");
   const target = c.req.path.slice(6).replace(/^\/+/, "");

@@ -37,6 +37,7 @@ interface FieldActions {
 }
 
 export const isLocalApp = ["http:", "https:"].includes(location.protocol);
+
 let records: FieldEntry[] = [],
   lookup = "",
   filter = "",
@@ -46,8 +47,11 @@ let ui: FieldActions,
   loaded = false,
   refreshedDay = "",
   version = "";
+
 export const fieldRecords = () => records;
+
 const ready = () => records.filter((e) => e.state === "Ready");
+
 export function fieldNotes(includeProcessing = false): Note[] {
   return (includeProcessing ? records : ready()).map((e) => ({
     ...e,
@@ -64,6 +68,7 @@ export function fieldNotes(includeProcessing = false): Note[] {
     cover: null,
   }));
 }
+
 async function apiResponse(path: string, data?: object) {
   const r = await fetch(path, {
     method: data ? "POST" : "GET",
@@ -80,9 +85,11 @@ async function apiResponse(path: string, data?: object) {
   if (!r.ok) throw Error((await r.json()).error || "Could not reach your collection.");
   return r;
 }
+
 async function api<T = unknown>(path: string, data?: object): Promise<T> {
   return (await apiResponse(path, data)).json();
 }
+
 async function refresh(afterWrite = false): Promise<void> {
   if (!isLocalApp) return;
   if (refreshTask) {
@@ -129,6 +136,7 @@ async function refresh(afterWrite = false): Promise<void> {
     refreshTask = undefined;
   }
 }
+
 const dayLabel = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
   month: "short",
@@ -157,7 +165,9 @@ function guideEntries() {
     ...local.map((note) => ({ ...note, state: "Ready", takeaways: [note.body] })),
   ].sort((a, b) => b.created - a.created);
 }
+
 const hasEntries = () => records.length > 0 || ui.browserNotes().some((note) => !note.sample);
+
 export function collectionStatus() {
   if (!isLocalApp) return "";
   if (failure) return '<p role="alert">' + esc(failure) + "</p>";
@@ -284,6 +294,7 @@ function fieldMenu() {
       filters,
   );
 }
+
 function collectionTransfer() {
   ui.open(
     '<h2 id="modal-title">Export or import collection</h2>' +
@@ -333,6 +344,7 @@ function collectionTransfer() {
     }
   };
 }
+
 async function devices() {
   const { devices } = await api<{
     devices: { id: string; label: string; created: number; current: boolean }[];
@@ -373,8 +385,10 @@ function needsPrivateAddress() {
     /^127\.\d+\.\d+\.\d+$/.test(host)
   );
 }
+
 const networkGuide =
   '<a class="text-link" href="/about/docs/desktop/#connect-another-device">Connect another device</a>';
+
 async function phone() {
   ui.open(`
     <span class="modal-icon">${icon("link", 21)}</span>
@@ -417,6 +431,7 @@ async function phone() {
     address.textContent = errorMessage(e);
   }
 }
+
 export function capture() {
   ui.open(
     '<span class="modal-icon">' +
@@ -443,6 +458,7 @@ export function capture() {
     }
   };
 }
+
 export function entryDetail(id: string) {
   const entry = records.find((item) => item.id === id);
   if (!entry) return;
@@ -457,6 +473,7 @@ export function entryDetail(id: string) {
 }
 
 let renderedEntry: FieldEntry | undefined;
+
 function updateOpenEntry() {
   const status = document.querySelector<HTMLElement>("dialog[open] #entry-state");
   if (!status) return;
@@ -607,6 +624,7 @@ function renderRetryForm(e: FieldEntry, panel: HTMLElement) {
     };
   }
 }
+
 function obsidianSetup() {
   ui.open(
     '<h2 id="modal-title">Sync with Obsidian</h2><p class="intro">Keep your field guide in your vault. Edits to titles, summaries, topics, takeaways, and recall questions sync in both directions.</p><ol class="shortcut-steps"><li>Unzip the plugin into <code>.obsidian/plugins/</code> inside your vault.</li><li>In Obsidian, open <strong>Settings → Community plugins</strong> and enable <strong>Amarre Sync</strong>. Reload Obsidian if needed.</li><li>Open the plugin settings, enter <code>' +
@@ -620,6 +638,7 @@ function obsidianSetup() {
       '<p class="hint">Ready field-guide entries sync every minute while Obsidian is open. Browser-only learning desk notes are available through the Markdown export.</p><div class="modal-actions"><a class="primary" href="/integrations/amarre-sync.zip" download>Download Obsidian plugin</a><button class="quiet" data-action="export">Export Markdown</button></div>',
   );
 }
+
 function editEntry(id: string) {
   const entry = records.find((e) => e.id === id);
   if (!entry || entry.state !== "Ready") return;
@@ -669,6 +688,7 @@ function editEntry(id: string) {
     }
   };
 }
+
 export function setupField(actions: FieldActions) {
   ui = actions;
   if (!isLocalApp) return;

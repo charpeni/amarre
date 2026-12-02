@@ -6,5 +6,6 @@ function sizePainting() {
     Math.max(screen.height, innerHeight) + "px",
   );
 }
+
 sizePainting();
 window.addEventListener("resize", sizePainting);

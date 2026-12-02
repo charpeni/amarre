@@ -5,6 +5,7 @@ import { AppError, Serial, readJson, writeJson, requestText, type JsonObject } f
 import { ChatGPT, responseText } from "./chatgpt.js";
 import { Models, localModel, localChoices } from "./models.js";
 import { ollamaUrl, checkModel, ollamaSummary } from "./ollama.js";
+
 export const labels = {
   local: "Local",
   ollama: "Local Ollama",
@@ -15,7 +16,9 @@ export const labels = {
   "opencode-go": "OpenCode Go",
   glm: "Z.ai GLM",
 } as const;
+
 type Provider = keyof typeof labels;
+
 export interface Config {
   provider: Provider;
   model: string;
@@ -26,6 +29,7 @@ export interface Config {
   plan_account: string;
   ollama_url: string;
 }
+
 const initial: Config = {
   provider: "local",
   model: "",
@@ -36,6 +40,7 @@ const initial: Config = {
   plan_account: "",
   ollama_url: "",
 };
+
 function publicConfig(c: Config) {
   return {
     provider: c.provider,
@@ -48,27 +53,33 @@ function publicConfig(c: Config) {
     ollamaUrl: c.ollama_url,
   };
 }
+
 function credential(v: unknown) {
   if (typeof v !== "string" || !/^[!-~]{1,1024}$/.test(v))
     throw new AppError("Enter a key for the selected provider.");
   return v;
 }
+
 export class Settings {
   readonly path: string;
   readonly plan: ChatGPT;
   readonly models = new Models();
   private lock = new Serial();
+
   constructor(directory: string) {
     this.path = join(directory, "summary-provider.json");
     this.plan = new ChatGPT(directory);
   }
+
   configured() {
     return existsSync(this.path);
   }
+
   current(): Config {
     const saved = readJson<Partial<Config> | null>(this.path, null);
     return saved ? { ...initial, speech: "whisper", ...saved } : { ...initial };
   }
+
   status() {
     const c = this.current(),
       p = this.plan.status();
@@ -80,6 +91,7 @@ export class Settings {
       backgroundConsent: c.background_consent && c.plan_account === p.chatgptAccount,
     };
   }
+
   catalog(data: JsonObject) {
     const provider = data.provider;
     if (!apiProvider(provider)) throw new AppError("Choose an API provider.");
@@ -88,6 +100,7 @@ export class Settings {
     const key = !supplied && provider === "opencode-go" ? "" : credential(supplied);
     return fetchCatalog(provider, key);
   }
+
   save(data: JsonObject, first = false) {
     return this.lock.run(async () => {
       if (first && this.configured())
@@ -124,6 +137,7 @@ export class Settings {
     });
   }
 }
+
 async function post(url: string, headers: Record<string, string>, body: JsonObject) {
   try {
     return JSON.parse(
@@ -149,6 +163,7 @@ async function post(url: string, headers: Record<string, string>, body: JsonObje
     );
   }
 }
+
 export async function providerSummary(
   c: Config,
   plan: ChatGPT,

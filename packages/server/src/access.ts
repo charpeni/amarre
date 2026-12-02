@@ -10,6 +10,7 @@ export class StorageBusy extends AppError {
     super("The collection is busy. Try again in a moment.", 503);
   }
 }
+
 // Retry a synchronous query or an atomic transaction, never an HTTP or provider call.
 export async function requestDb<T>(action: () => T): Promise<T> {
   const deadline = performance.now() + 8000;
@@ -35,6 +36,7 @@ export async function requestDb<T>(action: () => T): Promise<T> {
     }
   }
 }
+
 export function transaction<T>(
   db: DatabaseSync,
   action: () => T,
@@ -50,15 +52,18 @@ export function transaction<T>(
     throw e;
   }
 }
+
 const digest = (s: string) => hash(s).toString("hex");
 const now = () => Math.floor(Date.now() / 1000);
 const token = () => randomBytes(32).toString("base64url");
+
 function secret(name: string) {
   return name === "pair" ? randomBytes(6).toString("hex") : randomBytes(28).toString("base64url");
 }
 
 export class Access {
   private attempts = new Map<string, number[]>();
+
   constructor(
     private db: DatabaseSync,
     private directory: string,
@@ -96,16 +101,20 @@ export class Access {
         db.prepare("INSERT OR IGNORE INTO secrets VALUES(?,?)").run(name, secret(name));
     });
   }
+
   key(name: string) {
     return String(this.db.prepare("SELECT value FROM secrets WHERE name=?").get(name)!.value);
   }
+
   private writePairingCode(code: string) {
     privateFile(join(this.directory, "pairing_code"), code + "\n");
   }
+
   syncPairingFile() {
     this.writePairingCode(this.key("pair"));
     rmSync(join(this.directory, "Pair this device.txt"), { force: true });
   }
+
   rotate(name: unknown) {
     if (name !== "pair" && name !== "inbox")
       throw new AppError("Choose the pairing code or the inbox address.");
@@ -119,6 +128,7 @@ export class Access {
       name === "pair" ? "EXCLUSIVE" : "IMMEDIATE",
     );
   }
+
   pair(code: unknown, ip: string) {
     const recent = (this.attempts.get(ip) ?? []).filter((t) => t > Date.now() - 120000);
     if (recent.length >= 8) return false;
@@ -129,6 +139,7 @@ export class Access {
     this.attempts.delete(ip);
     return true;
   }
+
   issue(label: unknown) {
     if (typeof label !== "string" || label.length > 120)
       throw new AppError("Use a device name of up to 120 characters.");
@@ -138,6 +149,7 @@ export class Access {
       .run(identifier(), digest(value), label.trim() || "Paired integration", now());
     return value;
   }
+
   bearer(value: string) {
     return (
       value.length > 0 &&
@@ -145,6 +157,7 @@ export class Access {
       !!this.db.prepare("SELECT id FROM devices WHERE digest=?").get(digest(value))
     );
   }
+
   browser(value: string, direct = false) {
     if (!value || value.length > 128) return false;
     const row = this.db
@@ -152,6 +165,7 @@ export class Access {
       .get(digest(value), now());
     return !!row && (!direct || row.device === null);
   }
+
   session(label: string, bearer?: string) {
     return transaction(this.db, () => {
       let device = null;
@@ -170,6 +184,7 @@ export class Access {
       return value;
     });
   }
+
   devices(cookie: string) {
     return this.db
       .prepare(
@@ -177,9 +192,11 @@ export class Access {
       )
       .all(digest(cookie), now());
   }
+
   forget(cookie: string) {
     this.db.prepare("DELETE FROM browser_sessions WHERE digest=?").run(digest(cookie));
   }
+
   revoke(id: unknown) {
     if (typeof id !== "string") throw new AppError("Choose a paired device.");
     transaction(this.db, () => {

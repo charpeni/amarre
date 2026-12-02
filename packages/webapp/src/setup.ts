@@ -76,6 +76,7 @@ const loopback = location.origin === "http://127.0.0.1:1455";
 function mode() {
   return modes.find((radio) => radio.checked)?.value || "";
 }
+
 function selectedProvider() {
   const choice = mode();
   return choice === "hosted" ? provider.value : choice;
@@ -89,6 +90,7 @@ class RequestError extends Error {
     super(message);
   }
 }
+
 async function request<T>(path: string, body?: object): Promise<T> {
   const res = await fetch(path, {
     method: body ? "POST" : "GET",
@@ -112,9 +114,11 @@ let apiRevision = 0;
 let userPicked = false;
 let rejectedKey = "";
 let pendingCheck: Promise<void> | undefined;
+
 function checkApiModels() {
   pendingCheck = loadApiModels();
 }
+
 function modelChoices(ids: string[], recommended: string | null, selected: string) {
   const values = new Set([...(recommended ? [recommended] : []), ...ids]);
   if (selected && selected !== customModel) values.add(selected);
@@ -131,9 +135,11 @@ function modelChoices(ids: string[], recommended: string | null, selected: strin
   );
   element("#custom-model-field").hidden = modelChoice.value !== customModel;
 }
+
 function chosenModel() {
   return modelChoice.value === customModel ? model.value.trim() : modelChoice.value;
 }
+
 function hasCatalogKey() {
   return (
     selectedProvider() === "opencode-go" ||
@@ -141,6 +147,7 @@ function hasCatalogKey() {
     selectedProvider() === settings.provider
   );
 }
+
 async function loadApiModels() {
   const providerId = selectedProvider();
   if (!hasCatalogKey()) {
@@ -186,6 +193,7 @@ async function loadApiModels() {
     if (revision === apiRevision) refreshModels.disabled = false;
   }
 }
+
 modelChoice.onchange = () => {
   userPicked = true;
   element("#custom-model-field").hidden = modelChoice.value !== customModel;
@@ -309,6 +317,7 @@ function showDownloads() {
     }[state];
   }
 }
+
 for (const kind of ["summary", "speech"] as const) {
   const button = element<HTMLButtonElement>(`#download-${kind}`);
   button.onclick = async () => {
@@ -481,6 +490,7 @@ async function load() {
     element("#retry").hidden = false;
   }
 }
+
 localModel.onchange = showDownloads;
 provider.onchange = providerFields;
 for (const radio of modes) radio.onchange = providerFields;

@@ -39,6 +39,7 @@ interface ReviewSession {
   revealed: boolean;
   remembered: number;
 }
+
 const embeddedImages: Record<string, string> = JSON.parse(
   document.getElementById("embedded-images")?.textContent || "{}",
 );
@@ -64,6 +65,7 @@ try {
 } catch {
   persistenceProblem = true;
 }
+
 function persist() {
   try {
     localStorage.setItem(notesKey, JSON.stringify(notes));
@@ -75,6 +77,7 @@ function persist() {
     return false;
   }
 }
+
 function notify(msg: string) {
   const el = element("#toast");
   el.textContent = msg;
@@ -82,10 +85,13 @@ function notify(msg: string) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
 }
+
 function endReads() {
   modal.querySelector<ReaderForm>("form")?.cancelReader?.();
 }
+
 dialog.addEventListener("close", endReads);
+
 function openModal(content: string, layout?: "note") {
   endReads();
   dialog.classList.toggle("note-dialog", layout === "note");
@@ -98,6 +104,7 @@ function openModal(content: string, layout?: "note") {
   if (!dialog.open) dialog.showModal();
   modal.scrollTop = 0;
 }
+
 function dismissDialog() {
   endReads();
   dialog.close();
@@ -105,6 +112,7 @@ function dismissDialog() {
   pending = [];
   displayedPost = undefined;
 }
+
 function close() {
   if (!fieldPostId()) return dismissDialog();
   const depth = history.state?.fieldPostDepth;
@@ -115,6 +123,7 @@ function close() {
     followLocation();
   }
 }
+
 dialog.addEventListener("cancel", (e) => {
   if (fieldPostId()) {
     e.preventDefault();
@@ -129,8 +138,11 @@ const libraryNotes = () => [...notes, ...fieldNotes(true)];
 const mapNotes = () => (isLocalApp ? [...fieldNotes(), ...notes.filter((n) => !n.sample)] : notes);
 const ordered = () => libraryNotes().sort((a, b) => b.created - a.created);
 const reviewPrefix = "amarre.review.v1.";
+
 type Progress = Pick<Note, "due" | "repetitions">;
+
 const fieldProgress = new Map<string, Progress>();
+
 function reviewNotes() {
   const captured = fieldNotes().map((note) => {
     if (!fieldProgress.has(note.id)) {
@@ -145,11 +157,13 @@ function reviewNotes() {
   });
   return [...notes, ...captured].filter((note) => note.body && note.question);
 }
+
 const due = () =>
   reviewNotes()
     .filter((note) => note.due <= Date.now())
     .sort((a, b) => a.due - b.due || b.created - a.created);
 const sourceIcon = (n: Note) => icon(n.source === "Instagram" ? "instagram" : "x", 15);
+
 function art(n: Note) {
   return Number.isInteger(n.cover)
     ? '<img class="cover" src="' + imageURL("cover-" + n.cover + ".webp") + '" alt="">'
@@ -159,6 +173,7 @@ function art(n: Note) {
         icon(n.source === "X" ? "x" : "instagram", 30) +
         "</span>";
 }
+
 function noteRow(n: Note) {
   return (
     '<button class="note-row" data-note="' +
@@ -179,9 +194,11 @@ function noteRow(n: Note) {
     "</span></button>"
   );
 }
+
 function sectionHead(title: string, end = "") {
   return '<div class="section-head"><h2>' + title + "</h2>" + end + "</div>";
 }
+
 function nav() {
   const entries = [
     ...(isLocalApp ? [["field", "archive", "Field guide"]] : []),
@@ -204,6 +221,7 @@ function nav() {
     )
     .join("");
 }
+
 function pageTitle(title: string, desc: string, aside = "") {
   return (
     '<div class="page-title"><div><h1>' +
@@ -215,6 +233,7 @@ function pageTitle(title: string, desc: string, aside = "") {
     "</div>"
   );
 }
+
 function connectionPanel() {
   return (
     '<section class="connections">' +
@@ -234,6 +253,7 @@ function connectionPanel() {
     "</button></section>"
   );
 }
+
 function desk() {
   const n = Math.min(3, due().length),
     learnable = reviewNotes().length > 0,
@@ -301,6 +321,7 @@ function desk() {
     "</aside></div>"
   );
 }
+
 function empty(title: string, desc: string, action?: string, label?: string) {
   return (
     '<div class="empty">' +
@@ -316,6 +337,7 @@ function empty(title: string, desc: string, action?: string, label?: string) {
     "</div>"
   );
 }
+
 function resultNotes(saved: Note[]) {
   let list = saved.filter(
     (n) =>
@@ -337,6 +359,7 @@ function resultNotes(saved: Note[]) {
   if (sort === "Oldest first") list.reverse();
   return list;
 }
+
 function libraryResults() {
   const saved = ordered();
   const status = collectionStatus();
@@ -364,6 +387,7 @@ function libraryResults() {
     "</div>"
   );
 }
+
 function library() {
   return (
     pageTitle(
@@ -393,6 +417,7 @@ function library() {
     "</section>"
   );
 }
+
 function mapView() {
   const mapped = mapNotes().map((note) => ({ ...note, topics: mapTopics(note.topics) }));
   const groups = new Map<string, Note[]>();
@@ -505,6 +530,7 @@ function mapView() {
     "</section></div>"
   );
 }
+
 function noteDetail(id: string) {
   if (fieldRecords().some((e) => e.id === id)) return entryDetail(id);
   const n = notes.find((x) => x.id === id);
@@ -551,6 +577,7 @@ function noteDetail(id: string) {
     "note",
   );
 }
+
 function noteForm(n?: Note) {
   editing = n?.id || null;
   const val = (k: keyof Note) => esc(n?.[k] || "");
@@ -585,6 +612,7 @@ function noteForm(n?: Note) {
   );
   attachReader(element<ReaderForm>("#note-form"), n);
 }
+
 function importer() {
   pending = [];
   openModal(
@@ -595,6 +623,7 @@ function importer() {
       ' Choose a JSON or text file<input id="import-file" type="file" accept=".json,.txt,application/json,text/plain"></label><p class="form-error" role="alert"></p><div id="import-preview"></div><div class="modal-actions"><button class="primary" type="submit">Preview import</button><button class="quiet" type="button" data-action="close">Cancel</button></div></form>',
   );
 }
+
 function exporter() {
   openModal(
     '<span class="modal-icon">' +
@@ -611,10 +640,12 @@ function exporter() {
   );
   updateStats();
 }
+
 function exportNotes() {
   const includeStarters = modal.querySelector<HTMLInputElement>("#include-starters")?.checked;
   return [...fieldNotes(), ...notes.filter((n) => !n.sample || includeStarters)];
 }
+
 function updateStats() {
   const ns = exportNotes();
   element("#export-stats").innerHTML =
@@ -625,6 +656,7 @@ function updateStats() {
     "</strong>";
   element<HTMLButtonElement>('[data-action="download"]', modal).disabled = !ns.length;
 }
+
 function startReview() {
   const list = due().slice(0, 3);
   if (!list.length) {
@@ -635,6 +667,7 @@ function startReview() {
   if (location.hash === "#review") render();
   else location.hash = "review";
 }
+
 function review(): string {
   if (!session)
     return (
@@ -691,6 +724,7 @@ function review(): string {
     "</section></div>"
   );
 }
+
 const pages = {
   field: { title: "Engineering field guide", content: fieldView },
   desk: { title: "Learning desk", content: desk },
@@ -704,6 +738,7 @@ function availablePage(name: string): name is keyof typeof pages {
 }
 
 let displayedPost: string | undefined;
+
 function fieldPostId() {
   if (!isLocalApp || !location.hash.startsWith("#field/")) return;
   try {
@@ -712,6 +747,7 @@ function fieldPostId() {
     return;
   }
 }
+
 function showLinkedPost() {
   const id = fieldPostId();
   if (!id) return;
@@ -733,10 +769,12 @@ function showLinkedPost() {
     );
   }
 }
+
 function pageFromUrl() {
   const hash = location.hash.slice(1);
   return availablePage(hash) ? hash : isLocalApp ? "field" : "desk";
 }
+
 function render() {
   view = pageFromUrl();
   const root = document.documentElement;
@@ -760,6 +798,7 @@ function render() {
       ? '<p class="storage-warning">Browser storage is unavailable. Export your notes before closing this tab.</p>'
       : "") + pages[view].content();
 }
+
 function followLocation() {
   if (dialog.open) dismissDialog();
   // Keep the list, its scroll position and the focused post across detail navigation.
@@ -771,6 +810,7 @@ function followLocation() {
   }
   showLinkedPost();
 }
+
 window.addEventListener("hashchange", followLocation);
 window.addEventListener("storage", (e) => {
   if (e.storageArea !== localStorage) return;

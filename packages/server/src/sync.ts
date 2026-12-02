@@ -1,7 +1,10 @@
 import type { Evidence, FieldValues, SyncDocument } from "@amarre/contracts";
 import { AppError, hash, object, type JsonObject } from "./core.js";
+
 export const fields = ["title", "summary", "topics", "takeaways", "question"] as const;
+
 export type Field = (typeof fields)[number];
+
 export interface Row {
   id: string;
   identity: string;
@@ -14,6 +17,7 @@ export interface Row {
   error: string;
   replace_revision: string | null;
 }
+
 export function excerptCard(text: string) {
   // Match the original Python reader's character limits, including pasted Unicode text.
   const summary = Array.from(text.slice(0, 900)).slice(0, 450).join("");
@@ -28,6 +32,7 @@ export function excerptCard(text: string) {
     method: "Source excerpt",
   };
 }
+
 export function edited(result: JsonObject): string[] {
   if (result._edited) return result._edited;
   // Older notes have no edit history. Only the deterministic excerpt has a known baseline.
@@ -38,9 +43,11 @@ export function edited(result: JsonObject): string[] {
     (k) => k in result && (!baseline || JSON.stringify(result[k]) !== JSON.stringify(baseline[k])),
   );
 }
+
 export function fingerprint(value: unknown) {
   return hash(JSON.stringify(value)).subarray(0, 16).toString("base64url");
 }
+
 export function document(row: Row, result: JsonObject = JSON.parse(row.result)): SyncDocument {
   const values: FieldValues = {
     title: result.title ?? "",
@@ -56,6 +63,7 @@ export function document(row: Row, result: JsonObject = JSON.parse(row.result)):
     revision: fields.map((k) => fingerprint(values[k])).join("."),
   };
 }
+
 export function validate(k: Field, v: unknown) {
   if (k === "topics" || k === "takeaways") {
     const [count, length] = k === "topics" ? [10, 60] : [32, 2000];
@@ -72,6 +80,7 @@ export function validate(k: Field, v: unknown) {
   )
     throw new AppError("Invalid " + k + ".");
 }
+
 export function reconcile(row: Row | undefined, input: JsonObject) {
   const requested = input.fields;
   if (
@@ -126,6 +135,7 @@ export function reconcile(row: Row | undefined, input: JsonObject) {
     document: document(row, result),
   };
 }
+
 export function setSourceText(result: JsonObject, text: string) {
   const evidence = (result.evidence ?? []).filter(
     (item: JsonObject) => item.kind !== "Your source text",
@@ -133,10 +143,12 @@ export function setSourceText(result: JsonObject, text: string) {
   if (text.trim()) evidence.push({ kind: "Your source text", text: text.trim() });
   result.evidence = evidence;
 }
+
 export const clearedSourceWarning =
   "The pasted source was cleared. Saved note fields may still quote it. Choose Edit entry to revise them, or regenerate all five fields.";
 
 const normalized = (text: string) => text.trim().replace(/\s+/gu, " ");
+
 export function mergeEvidence(previous: Evidence[], fresh: Evidence[], duplicate = false) {
   const retained = previous.filter(
     (old) =>
@@ -182,6 +194,7 @@ export function mergeEvidence(previous: Evidence[], fresh: Evidence[], duplicate
   }
   return retained;
 }
+
 export function merge(
   previous: JsonObject,
   incoming: JsonObject,
