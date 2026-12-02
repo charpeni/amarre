@@ -45,6 +45,8 @@ pnpm build:app
 
 On Cloudflare Workers Builds, connect `main`, build with `pnpm build:website`, and deploy with `npx wrangler deploy` from the repository root. Enable preview builds for pull requests. [Website deployment config](wrangler.toml)
 
-For an npm release, run `pnpm package:cli` from a clean checkout to build `artifacts/amarre.tgz`. Add new files that need to ship to `.dockerignore`, which also lists the inputs for the release archives.
+To release on npm, set the version in the root `package.json` and publish a stable GitHub Release from that commit with the matching tag (e.g. `v0.1.0`). GitHub Actions tests, builds, and publishes `amarre` with provenance. Configure the npm trusted publisher for `charpeni/amarre`, workflow `publish.yml`, environment `npm`, with direct publishing enabled. [Release workflow](https://github.com/charpeni/amarre/actions/workflows/publish.yml)
+
+Run `pnpm package:cli` to build the same tarball locally. Add new files that need to ship to `.dockerignore`, which lists the inputs for the release archives.
 
 [AGPL-3.0-only](LICENSE) · [Third-party notices](THIRD_PARTY.md)
