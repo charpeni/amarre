@@ -28,4 +28,13 @@ main() {
   return "$status"
 }
 
-main "$@"
+# Bash reads the launcher itself from stdin with curl | bash. Keep the host terminal for the wizard.
+if [[ $# == 0 && -z ${BASH_SOURCE[0]:-} && ! -v BASH_EXECUTION_STRING ]]; then
+  if ! ( : </dev/tty ) 2>/dev/null; then
+    echo "Open the Proxmox host shell to answer the installer prompts." >&2
+    exit 1
+  fi
+  main </dev/tty
+else
+  main "$@"
+fi

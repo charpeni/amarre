@@ -35,7 +35,7 @@ By default, Compose publishes the app at `http://127.0.0.1:8765/` on the host. T
 Run this command in the Proxmox host’s root shell to create a Debian LXC that starts Amarre at boot. [Proxmox guide](https://amarre.link/docs/proxmox/)
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/charpeni/amarre/main/packages/tooling/proxmox.sh) && bash -c "$installer"
+curl -fsSL https://raw.githubusercontent.com/charpeni/amarre/main/packages/tooling/proxmox.sh | bash
 ```
 
 ## Development
