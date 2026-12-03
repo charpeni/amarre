@@ -11,9 +11,9 @@ main() {
   local dir status=0
   local source=amarre-main/packages/tooling/proxmox
   dir=$(mktemp -d /root/amarre-installer.XXXXXXXX)
-  # Read all four files from one snapshot, even if main moves during the download.
+  # Read the installer and guest helpers from one snapshot, even if main moves during the download.
   if ! curl -fsSL --retry 3 https://codeload.github.com/charpeni/amarre/tar.gz/refs/heads/main |
-    tar -xz -C "$dir" --strip-components=4 -- "$source"/{install.sh,setup-guest.sh,update.sh,amarre.service}; then
+    tar -xz -C "$dir" --strip-components=4 -- "$source/"; then
     rm -rf -- "$dir"
     return 1
   fi

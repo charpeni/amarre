@@ -7,13 +7,13 @@ The installer creates an unprivileged Debian 13 LXC on your existing Proxmox ser
 
 ## Install Amarre
 
-In the Proxmox web interface, select your server under **Datacenter** and open **Shell**. Run the installer there as root.
+On an amd64 Proxmox VE 8 or 9 host, select your server under **Datacenter** and open **Shell**. Run the installer there as root.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/charpeni/amarre/main/packages/tooling/proxmox.sh | bash
 ```
 
-The installer checks that the host runs amd64 Proxmox VE 8 or 9 and supports Debian 13. Use the arrow keys and Enter to pick a profile and storage, then enter the bridge, container address, and gateway. On the review screen, press Tab to select **Create** and Enter to confirm. The installer uses text prompts if `whiptail` is missing. On a minimal host, `apt install whiptail` enables the terminal menus.
+Choose a profile, leave **Use defaults** selected, and review the container. The installer selects available storage and asks your router for an IPv4 address using DHCP. On the review screen, check that the bridge connects to your trusted LAN, then select **Create**. When setup finishes, open the URL it prints. On hosts without `whiptail`, the wizard uses text prompts.
 
 | Summary provider                                   | vCPUs |   RAM | Root disk |
 | -------------------------------------------------- | ----: | ----: | --------: |
@@ -22,7 +22,9 @@ The installer checks that the host runs amd64 Proxmox VE 8 or 9 and supports Deb
 
 Both profiles include FFmpeg for reading media. The local profile builds `llama-cli` and `whisper-cli`. Choose and download the model weights in Amarre's setup wizard. The local sizing is for the default 1.5B Qwen model. Larger models may need more memory and disk.
 
-Select a bridge connected to your trusted LAN. Reserve a private IPv4 address outside the DHCP pool and enter it with its subnet prefix and gateway. The installer checks for other containers using that address on the same bridge and VLAN. Check your LAN allocations too, since devices may be offline or ignore ping. Keep port 8765 closed to the public internet. [Connect your phone](/docs/phone/)
+The default bridge is `vmbr0`, or the host’s IPv4 default-route bridge if `vmbr0` is missing. If neither is available, the installer asks which bridge to use. Choose **Customize storage or network** for a different bridge, storage, or static IP. For a static IP, reserve an unused private address outside your DHCP pool. Keep port 8765 closed to the public internet. [Connect your phone](/docs/phone/)
+
+With DHCP, Amarre follows the container’s private address when the lease changes. To keep the same URL for your phone or vault, reserve the container’s address on your router. To look up the current address from the host, run `pct exec 123 -- ip -4 addr show dev eth0`, replacing `123` with your container ID.
 
 The installer prints the app URL and the command for reading the pairing code. If guest setup fails, it stops the container and keeps the installer files on the host. Run the printed `--resume` command in the host’s root shell to finish setting up that same container. After an interrupted Debian install, the helper reinstalls half-installed packages, fetches missing dependencies, and finishes package configuration. If recovery would remove a package or Debian still reports a problem, setup stops. Fix the reported issue in the guest and resume again.
 
@@ -53,7 +55,7 @@ pct exec 123 -- journalctl -u amarre -n 50
 
 The updater stages the package while Amarre runs. Before stopping the service, it checks for space for a full collection backup plus 64 MiB for metadata and database writes. It copies the stopped collection to `/var/lib/amarre/backups/`, switches releases, and checks the server. If the copy fails, it removes the partial backup and restarts the previous release. If the new release fails, it restores the previous release and collection and checks their health. If recovery itself fails, read the paths in the error before restarting.
 
-Model weights live in `/var/lib/amarre/engine/`. A healthy installation already on the requested version stays online. Maintain Debian and Node.js with regular guest APT updates. If you change the guest's IP in Proxmox, also change `AMARRE_BIND` in `/etc/amarre/proxmox.conf` inside the container and restart with `systemctl restart amarre`.
+Model weights live in `/var/lib/amarre/engine/`. A healthy installation already on the requested version stays online. Maintain Debian and Node.js with regular guest APT updates. If you change a manually configured static IP in Proxmox, also update `AMARRE_BIND` in `/etc/amarre/proxmox.conf` inside the container and run `systemctl restart amarre`.
 
 The updater retains previous release directories and backups. Monitor free disk space and remove older copies after verifying a successful upgrade. Keep backups private because they include pairing information and provider credentials.
 

@@ -27,7 +27,8 @@ esac
 dpkg --compare-versions "$version" ge "$minimum" || die "Debian 13 requires pve-container $minimum or newer on this Proxmox branch. Found $version."
 
 dir=$(cd -- "$(dirname -- "$0")" && pwd)
-for file in setup-guest.sh update.sh amarre.service; do
+guest_files=(setup-guest.sh update.sh start-service.sh amarre.service)
+for file in "${guest_files[@]}"; do
   [[ -r $dir/$file ]] || die "Missing installer file: $dir/$file"
 done
 exec 9>/run/lock/amarre-install.lock
@@ -77,7 +78,7 @@ choose_option() {
 }
 
 choose_storage() {
-  local content=$1 preferred=$2 title=$3 options name type default=
+  local content=$1 preferred=$2 title=$3 customize=$4 options name type default=
   local -a items=()
   options=$(pvesm status --content "$content" --enabled 1 | awk '$3 == "active" {print $1, $2}')
   [[ -n $options ]] || die "No active $content storage on this node."
@@ -85,16 +86,21 @@ choose_storage() {
     items+=("$name" "$type")
     if [[ $name == "$preferred" ]]; then default=$name; fi
   done <<< "$options"
-  choose_option "$title" "Choose an active storage on this node." "${default:-${items[0]}}" "${items[@]}"
-  awk -v selected="$answer" '$1 == selected {found=1} END {exit !found}' <<< "$options" || die "Unknown $content storage."
+  answer=${default:-${items[0]}}
+  if [[ $customize == true ]]; then
+    choose_option "$title" "Choose an active storage on this node." "$answer" "${items[@]}"
+    awk -v selected="$answer" '$1 == selected {found=1} END {exit !found}' <<< "$options" || die "Unknown $content storage."
+  fi
+}
+
+is_bridge() {
+  [[ $1 =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]] &&
+    { [[ -d /sys/class/net/$1/bridge ]] || { command -v ovs-vsctl >/dev/null && ovs-vsctl br-exists "$1"; }; }
 }
 
 check_bridge() {
   [[ $bridge =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]] || die "Invalid bridge name: $bridge"
-  if [[ ! -d /sys/class/net/$bridge/bridge ]] &&
-      ! { command -v ovs-vsctl >/dev/null && ovs-vsctl br-exists "$bridge"; }; then
-    die "Expected a Linux or Open vSwitch bridge: $bridge"
-  fi
+  is_bridge "$bridge" || die "Expected a Linux or Open vSwitch bridge: $bridge"
 }
 
 check_address() {
@@ -148,8 +154,39 @@ valid_network() {
   return 1
 }
 
+choose_network() {
+  local customize=$1
+  bridge=vmbr0
+  if ! is_bridge "$bridge"; then
+    bridge=$(ip -4 route show default | awk 'NR == 1 {for (i=1; i<NF; i++) if ($i == "dev") print $(i+1)}')
+    if ! is_bridge "$bridge"; then bridge=''; fi
+  fi
+  if [[ $customize == true || -z $bridge ]]; then
+    while :; do
+      ask_value "LAN bridge" "Bridge connected to your trusted LAN" "$bridge"
+      bridge=$answer
+      valid_network check_bridge && break
+    done
+  fi
+  cidr=dhcp
+  gateway=''
+  if [[ $customize == false ]]; then return 0; fi
+  choose_option "IPv4 address" "How should the container get its address?" 1 \
+    1 "Automatic (DHCP)" 2 "Static IPv4"
+  if [[ $answer == 1 ]]; then return 0; fi
+  [[ $answer == 2 ]] || die "Choose 1 or 2."
+  cidr=''
+  while :; do
+    ask_value "Container address" "Unused private IPv4 address with prefix (e.g. 192.168.1.50/24)" "$cidr"
+    cidr=$answer
+    ask_value "LAN gateway" "IPv4 gateway on that subnet (e.g. 192.168.1.1)" "$gateway"
+    gateway=$answer
+    valid_network check_address "" && break
+  done
+}
+
 create_container() {
-  local cores ram disk templates storage confirm template volume cached summary
+  local cores ram disk templates storage confirm template volume cached summary customize network
   choose_option "Summary profile" "How should Amarre summarize posts?" 1 \
     1 "AI provider or separate Ollama · 2 cores, 4 GiB RAM, 16 GiB disk" \
     2 "Local Qwen and Whisper · 4 cores, 8 GiB RAM, 32 GiB disk"
@@ -158,29 +195,25 @@ create_container() {
     2) profile=local; cores=4; ram=8192; disk=32 ;;
     *) die "Choose 1 or 2." ;;
   esac
-  choose_storage vztmpl local "Debian template storage"
+  choose_option "Container setup" "How do you want to configure this container?" 1 \
+    1 "Use defaults · automatic storage and network (DHCP)" \
+    2 "Customize storage or network"
+  case $answer in
+    1) customize=false ;;
+    2) customize=true ;;
+    *) die "Choose 1 or 2." ;;
+  esac
+  choose_storage vztmpl local "Debian template storage" "$customize"
   templates=$answer
-  choose_storage rootdir local-lvm "Container disk storage"
+  choose_storage rootdir local-lvm "Container disk storage" "$customize"
   storage=$answer
-  bridge=vmbr0
-  while :; do
-    ask_value "LAN bridge" "Bridge connected to your trusted LAN" "$bridge"
-    bridge=$answer
-    valid_network check_bridge && break
-  done
-  cidr=''
-  gateway=''
-  while :; do
-    ask_value "Container address" "Unused private IPv4 address with prefix (e.g. 192.168.1.50/24)" "$cidr"
-    cidr=$answer
-    ask_value "LAN gateway" "IPv4 gateway on that subnet (e.g. 192.168.1.1)" "$gateway"
-    gateway=$answer
-    valid_network check_address "" && break
-  done
+  choose_network "$customize"
+  network="DHCP on $bridge"
+  if [[ $cidr != dhcp ]]; then network="$cidr on $bridge (gateway $gateway)"; fi
   ctid=$(pvesh get /cluster/nextid)
   [[ $ctid =~ ^[0-9]+$ ]] || die "Proxmox did not return a container ID."
-  printf -v summary 'Container %s (amarre)\nProfile: %s\nCPU: %s cores    RAM: %s GiB\nDisk: %s GiB on %s\nTemplate storage: %s\nAddress: %s on %s\nGateway: %s' \
-    "$ctid" "$profile" "$cores" "$((ram / 1024))" "$disk" "$storage" "$templates" "$cidr" "$bridge" "$gateway"
+  printf -v summary 'Container %s (amarre)\nProfile: %s\nCPU: %s cores    RAM: %s GiB\nDisk: %s GiB on %s\nTemplate storage: %s\nNetwork: %s' \
+    "$ctid" "$profile" "$cores" "$((ram / 1024))" "$disk" "$storage" "$templates" "$network"
   if [[ $tui == true ]]; then
     dialog_box "Create this container?" --yes-button Create --no-button Cancel --defaultno --yesno "$summary" 0 0
   else
@@ -198,9 +231,10 @@ create_container() {
 
   pct create "$ctid" "$volume" --hostname amarre --ostype debian --unprivileged 1 --features nesting=1 \
     --description "amarre-setup-$profile" --cores "$cores" --memory "$ram" --rootfs "$storage:$disk" \
-    --net0 "name=eth0,type=veth,bridge=$bridge,ip=$cidr,gw=$gateway,firewall=1"
+    --net0 "name=eth0,type=veth,bridge=$bridge,ip=$cidr${gateway:+,gw=$gateway},firewall=1"
 }
 
+interface=eth0
 if [[ ${1:-} == --resume ]]; then
   ctid=$2
   state=$(pct status "$ctid")
@@ -219,11 +253,16 @@ if [[ ${1:-} == --resume ]]; then
   [[ -n $bridge ]] || die "CT $ctid has no bridge configured on net0."
   check_bridge
   vlan=$(sed -n 's/^tag=//p' <<< "$net")
-  check_address "$vlan" "$ctid"
+  if [[ $cidr == dhcp ]]; then
+    interface=$(sed -n 's/^name=//p' <<< "$net")
+    [[ $interface =~ ^[[:alnum:]_][[:alnum:]_.-]{0,14}$ ]] || die "Invalid guest interface on net0."
+  else
+    check_address "$vlan" "$ctid"
+  fi
 else
   create_container
 fi
-address=${cidr%/*}
+bind=${cidr%/*}
 
 # Only a new CT or one explicitly marked for recovery reaches this point.
 on_exit() {
@@ -241,15 +280,28 @@ if [[ $(pct status "$ctid") != "status: running" ]]; then pct start "$ctid" 9>&-
 echo "Waiting for the guest network and DNS..."
 deadline=$((SECONDS + 90))
 until timeout 5 pct exec "$ctid" -- sh -c 'ip -4 route show default | grep -q . && getent ahostsv4 deb.nodesource.com >/dev/null'; do
-  (( SECONDS < deadline )) || die "CT $ctid needs a default IPv4 route and DNS for deb.nodesource.com. Check its LAN and DNS settings."
+  if (( SECONDS >= deadline )); then
+    if [[ $bind == dhcp ]]; then
+      die "CT $ctid could not get online using DHCP on $bridge. Check DHCP and DNS on that LAN, or set a private IPv4 address and gateway on net0 in Proxmox before resuming."
+    fi
+    die "CT $ctid needs a default IPv4 route and DNS for deb.nodesource.com. Check its LAN and DNS settings."
+  fi
   sleep 2
 done
 pct exec "$ctid" -- install -d -m 700 /root/amarre-setup
-for file in setup-guest.sh update.sh amarre.service; do
+for file in "${guest_files[@]}"; do
   pct push "$ctid" "$dir/$file" "/root/amarre-setup/$file"
 done
+if [[ $bind == dhcp ]]; then
+  pct exec "$ctid" -- bash /root/amarre-setup/start-service.sh --address "$interface" >/dev/null ||
+    die "CT $ctid needs a private DHCP lease on $interface. Check the bridge and DHCP server."
+fi
 echo "Installing the $profile profile inside CT $ctid..."
-pct exec "$ctid" -- bash /root/amarre-setup/setup-guest.sh "$profile" "$address"
+pct exec "$ctid" -- bash /root/amarre-setup/setup-guest.sh "$profile" "$bind" "$interface"
+address=$bind
+if [[ $bind == dhcp ]]; then
+  address=$(pct exec "$ctid" -- /usr/local/libexec/amarre-start --address "$interface")
+fi
 pct set "$ctid" --onboot 1 --description "Amarre personal field guide"
 trap - EXIT HUP INT TERM
 echo "Open http://$address:8765/ on your trusted LAN."

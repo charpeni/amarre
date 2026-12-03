@@ -72,6 +72,7 @@
 !packages/tooling/proxmox/amarre.service
 !packages/tooling/proxmox/install.sh
 !packages/tooling/proxmox/setup-guest.sh
+!packages/tooling/proxmox/start-service.sh
 !packages/tooling/proxmox/update.sh
 !packages/tooling/release-files.ts
 !packages/tooling/tsconfig.json

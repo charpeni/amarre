@@ -34,9 +34,13 @@ fi
 
 healthy() {
   # /healthz admits only a loopback client, even when Amarre listens on its private LAN address.
+  address=$AMARRE_BIND
+  if [[ $address == dhcp ]]; then
+    address=$(/usr/local/libexec/amarre-start --address "$AMARRE_INTERFACE") || return 1
+  fi
   systemctl is-active --quiet amarre.service &&
     [[ $(curl --noproxy '*' --interface 127.0.0.1 --max-time 2 -s \
-      -o /dev/null -w '%{http_code}' "http://$AMARRE_BIND:8765/healthz") == 204 ]]
+      -o /dev/null -w '%{http_code}' "http://$address:8765/healthz") == 204 ]]
 }
 
 wait_for_service() {
@@ -161,4 +165,4 @@ fi
 switch_to "$stage"
 systemctl start amarre.service
 wait_for_service || { echo "Amarre failed its startup check. See journalctl -u amarre.service." >&2; exit 1; }
-echo "Amarre $version is ready at http://$AMARRE_BIND:8765/"
+echo "Amarre $version is ready at http://$address:8765/"

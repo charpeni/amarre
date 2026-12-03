@@ -2,8 +2,10 @@
 # The host installer copies this helper and its siblings into the new guest.
 set -euo pipefail
 profile=${1:?Expected provider or local}
-address=${2:?Expected a private IPv4 address}
-[[ $EUID == 0 && ( $profile == provider || $profile == local ) && $address =~ ^[0-9.]+$ ]]
+bind=${2:?Expected dhcp or a private IPv4 address}
+interface=${3:-eth0}
+[[ $EUID == 0 && ( $profile == provider || $profile == local ) && ( $bind == dhcp || $bind =~ ^[0-9.]+$ ) ]]
+[[ $interface =~ ^[[:alnum:]_][[:alnum:]_.-]{0,14}$ ]]
 dir=$(cd -- "$(dirname -- "$0")" && pwd)
 export DEBIAN_FRONTEND=noninteractive
 
@@ -57,7 +59,8 @@ fi
 install -d -m 755 /etc/amarre /opt/amarre/releases /var/lib/amarre
 install -d -m 700 -o amarre -g amarre /var/lib/amarre/{collection,engine}
 install -d -m 700 /var/lib/amarre/backups
-printf 'AMARRE_PROFILE=%s\nAMARRE_BIND=%s\n' "$profile" "$address" > /etc/amarre/proxmox.conf
+printf 'AMARRE_PROFILE=%s\nAMARRE_BIND=%s\nAMARRE_INTERFACE=%s\n' "$profile" "$bind" "$interface" > /etc/amarre/proxmox.conf
+install -D -m 755 "$dir/start-service.sh" /usr/local/libexec/amarre-start
 install -m 755 "$dir/update.sh" /usr/local/sbin/amarre-update
 if [[ ! /usr/local/sbin/update -ef /usr/local/sbin/amarre-update ]]; then
   ln -sT amarre-update /usr/local/sbin/update
