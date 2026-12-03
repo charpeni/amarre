@@ -27,6 +27,8 @@ docker compose exec amarre cat /data/pairing_code
 
 By default, Compose publishes the app at `http://127.0.0.1:8765/` on the host. To share posts from your phone, bind to the host’s private LAN or VPN address. [Self-hosting guide](https://amarre.link/self-host/) · [Phone sharing](https://amarre.link/docs/phone/)
 
+On Proxmox VE, the [LXC installer](packages/tooling/proxmox/install.sh) sets up a Debian container and starts Amarre at boot. [Proxmox guide](https://amarre.link/docs/proxmox/)
+
 > [!WARNING]
 > Never expose Amarre directly to the public internet. Use a trusted LAN or a private VPN such as Tailscale.
 

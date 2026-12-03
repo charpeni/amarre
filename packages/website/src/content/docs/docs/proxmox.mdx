@@ -1,0 +1,68 @@
+---
+title: Run on Proxmox VE
+description: Install Amarre in a Debian LXC container, start it at boot and update it while keeping your collection.
+---
+
+The Amarre helper creates an unprivileged Debian 13 container and runs the published npm package as a systemd service inside it. The container has its own LAN address. Give it a stable private IPv4 address on a trusted bridge so your phone and Obsidian vault can keep using the same URL. Keep port 8765 closed to the public internet. [Connect your phone](/docs/phone/)
+
+## Prepare the Proxmox node
+
+Use the root shell on an amd64 Proxmox VE 8 or 9 node. Debian 13 point releases require `pve-container` 5.3.1 or later on VE 8, or 6.0.10 or later on VE 9. The installer checks this package before creating the container. It enables nesting so Debian's systemd services can start inside the unprivileged guest. [Proxmox VE 8 changelog](https://github.com/proxmox/pve-container/blob/stable-bookworm/debian/changelog) · [Proxmox VE 9 changelog](https://github.com/proxmox/pve-container/blob/master/debian/changelog)
+
+Choose storage for both the Debian template and the running container. The template store must accept `vztmpl` content. The disk store must accept `rootdir` content and have space for your collection, temporary media and any local models. A single store can do both if it supports both content types. [Proxmox storage configuration](https://pve.proxmox.com/pve-docs/chapter-pvesm.html#_common_storage_properties)
+
+## Install Amarre
+
+From the host shell, clone the repository and run the installer. If the host needs Git, install it with `apt install git`. The installer proposes the next available container ID and asks for confirmation before creating it.
+
+```sh
+git clone https://github.com/charpeni/amarre.git
+cd amarre
+bash packages/tooling/proxmox/install.sh
+```
+
+| Summary provider                                   | vCPUs |   RAM | Root disk |
+| -------------------------------------------------- | ----: | ----: | --------: |
+| AI provider or an Ollama server on another machine |     2 | 4 GiB |    16 GiB |
+| Qwen and Whisper on the container's CPU            |     4 | 8 GiB |    32 GiB |
+
+Both profiles include FFmpeg for reading media. The local profile builds `llama-cli` and `whisper-cli`. Choose and download the model weights in Amarre's setup wizard. The local sizing is for the default 1.5B Qwen model. Larger models may need more memory and disk.
+
+Select a Linux or Open vSwitch bridge connected to your trusted LAN. Reserve an unused private IPv4 address outside the DHCP pool and enter it with its subnet prefix and gateway. The installer checks for other containers using that address on the same bridge and VLAN. For an untagged container, it also pings the address before starting it. Check your LAN allocations too, since devices may be offline or ignore ping.
+
+The installer prints the app URL and the command for reading the pairing code. If guest setup fails, it stops the container and prints a resume command to run on the host. For example, to resume CT 123, run `bash packages/tooling/proxmox/install.sh --resume 123`. After an interrupted Debian install, the helper reinstalls half-installed packages, fetches missing dependencies, and finishes package configuration. If recovery would remove a package or Debian still reports a problem, setup stops. Fix the reported issue in the guest and resume again.
+
+## Startup and updates
+
+Proxmox's **Start at boot** option starts the container after the node reboots. Inside Debian, systemd starts Amarre when the container boots. If you host Ollama in another guest on the same node, you can use the guests' start order to bring Ollama up first. [Proxmox startup order](https://pve.proxmox.com/pve-docs/chapter-pct.html#pct_startup_and_shutdown)
+
+Debian 13 ships Node.js 20. Amarre requires Node.js 22.23.4 or later, so the helper uses Node.js 26 LTS from NodeSource's signed APT repository. APT supplies runtime updates inside the container. [Debian's Node.js package](https://packages.debian.org/trixie/nodejs) · [Node.js release schedule](https://nodejs.org/en/about/previous-releases) · [NodeSource's Debian configuration](https://github.com/nodesource/distributions/blob/master/scripts/deb/setup_26.x)
+
+The Amarre updater installs a published npm version in its own directory. npm places the executable under that directory's `bin/`, so service restarts can use the installed release without contacting npm. The collection, credentials and downloaded models live outside the release directory. [npm package versions](https://docs.npmjs.com/cli/v11/commands/npm-install/) · [npm installation folders](https://docs.npmjs.com/cli/v11/configuring-npm/folders/)
+
+On the Proxmox host, enter the container as root, replacing `123` with its ID. Then run the updater inside the container.
+
+```sh
+pct enter 123
+update
+```
+
+This installs the latest stable Amarre release from npm. To select a specific release, use `update X.Y.Z`. If you need an older version after a database migration, restore the matching pre-upgrade collection or container backup.
+
+From the Proxmox host, you can run the same updater, check the service, or read its logs. Replace `123` with your container ID.
+
+```sh
+pct exec 123 -- update
+pct exec 123 -- systemctl status amarre
+pct exec 123 -- journalctl -u amarre -n 50
+```
+
+The updater stages the package while Amarre runs. Before stopping the service, it checks for space for a full collection backup plus 64 MiB for metadata and database writes. It copies the stopped collection to `/var/lib/amarre/backups/`, switches releases, and checks the server. If the copy fails, it removes the partial backup and restarts the previous release. If the new release fails, it restores the previous release and collection and checks their health. If recovery itself fails, read the paths in the error before restarting.
+
+Model weights live in `/var/lib/amarre/engine/`. A healthy installation already on the requested version stays online. Maintain Debian and Node.js with regular guest APT updates. If you change the guest's IP in Proxmox, also change `AMARRE_BIND` in `/etc/amarre/proxmox.conf` inside the container and restart with `systemctl restart amarre`.
+
+The updater retains previous release directories and backups. Monitor free disk space and remove older copies after verifying a successful upgrade. Keep backups private because they include pairing information and provider credentials.
+
+## Back up the container
+
+Before updating Amarre, take a Proxmox backup of the container. It includes the collection and models stored on the container's root disk. If you move either directory to a host bind mount, back up that directory separately. Proxmox excludes bind-mounted files from container backups. [Proxmox backup modes](https://pve.proxmox.com/pve-docs/chapter-vzdump.html#_backup_modes) · [Proxmox bind mounts](https://pve.proxmox.com/pve-docs/chapter-pct.html#_bind_mount_points)
