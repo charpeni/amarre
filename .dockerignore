@@ -68,6 +68,7 @@
 !packages/tooling/package-source.test.ts
 !packages/tooling/package-source.ts
 !packages/tooling/package.json
+!packages/tooling/proxmox.sh
 !packages/tooling/proxmox/amarre.service
 !packages/tooling/proxmox/install.sh
 !packages/tooling/proxmox/setup-guest.sh
