@@ -1,0 +1,22 @@
+[Unit]
+Description=Amarre personal field guide
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=amarre
+Group=amarre
+WorkingDirectory=/var/lib/amarre
+EnvironmentFile=/etc/amarre/proxmox.conf
+Environment=AMARRE_DATA=/var/lib/amarre/collection
+Environment=AMARRE_ENGINE=/var/lib/amarre/engine
+Environment=PATH=/opt/amarre/current/native:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/amarre/current/bin/amarre
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

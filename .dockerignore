@@ -68,6 +68,10 @@
 !packages/tooling/package-source.test.ts
 !packages/tooling/package-source.ts
 !packages/tooling/package.json
+!packages/tooling/proxmox/amarre.service
+!packages/tooling/proxmox/install.sh
+!packages/tooling/proxmox/setup-guest.sh
+!packages/tooling/proxmox/update.sh
 !packages/tooling/release-files.ts
 !packages/tooling/tsconfig.json
 !packages/webapp/build.ts
