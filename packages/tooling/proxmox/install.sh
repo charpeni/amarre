@@ -33,16 +33,60 @@ done
 exec 9>/run/lock/amarre-install.lock
 flock -n 9 || die "Another Amarre installer is running on this node."
 
+tui=false
+if [[ -t 0 && -t 2 && -n ${TERM:-} && $TERM != dumb ]] && command -v whiptail >/dev/null; then
+  tui=true
+fi
+
+dialog_box() {
+  local title=$1 status
+  shift
+  # Keep the screen on the terminal and capture only whiptail's selected value.
+  if answer=$(whiptail --backtitle "Amarre · Proxmox VE" --title "$title" --output-fd 3 "$@" 3>&1 1>&2); then
+    return 0
+  else
+    status=$?
+  fi
+  case $status in
+    1|255) echo "Cancelled."; exit 0 ;;
+    *) die "Could not display the installer dialog (exit $status)." ;;
+  esac
+}
+
+ask_value() {
+  local title=$1 prompt=$2 initial=$3
+  if [[ $tui == true ]]; then
+    dialog_box "$title" --inputbox "$prompt" 0 0 "$initial"
+  else
+    read -rp "$prompt${initial:+ [$initial]}: " answer
+    answer=${answer:-$initial}
+  fi
+}
+
+choose_option() {
+  local title=$1 prompt=$2 preferred=$3
+  shift 3
+  if [[ $tui == true ]]; then
+    dialog_box "$title" --default-item "$preferred" --menu "$prompt" 0 0 0 "$@"
+  else
+    printf '%s\n' "$prompt" >&2
+    printf '  %s) %s\n' "$@" >&2
+    read -rp "$title [$preferred]: " answer
+    answer=${answer:-$preferred}
+  fi
+}
+
 choose_storage() {
-  local content=$1 preferred=$2 storage options answer
-  options=$(pvesm status --content "$content" --enabled 1 | awk '$3 == "active" {print $1}')
+  local content=$1 preferred=$2 title=$3 options name type default=
+  local -a items=()
+  options=$(pvesm status --content "$content" --enabled 1 | awk '$3 == "active" {print $1, $2}')
   [[ -n $options ]] || die "No active $content storage on this node."
-  if ! grep -Fxq -- "$preferred" <<< "$options"; then preferred=${options%%$'\n'*}; fi
-  echo "Available $content storage: ${options//$'\n'/, }" >&2
-  read -rp "Storage [$preferred]: " answer
-  storage=${answer:-$preferred}
-  grep -Fxq -- "$storage" <<< "$options" || die "Unknown $content storage."
-  printf '%s\n' "$storage"
+  while read -r name type; do
+    items+=("$name" "$type")
+    if [[ $name == "$preferred" ]]; then default=$name; fi
+  done <<< "$options"
+  choose_option "$title" "Choose an active storage on this node." "${default:-${items[0]}}" "${items[@]}"
+  awk -v selected="$answer" '$1 == selected {found=1} END {exit !found}' <<< "$options" || die "Unknown $content storage."
 }
 
 check_bridge() {
@@ -54,8 +98,8 @@ check_bridge() {
 }
 
 check_address() {
-  local vlan=$1 skip_ctid=${2:-}
-  python3 - "$cidr" "$gateway" "$bridge" "$vlan" "$skip_ctid" <<'PY'
+  local vlan=$1 skip_ctid=${2:-} address=${cidr%/*}
+  python3 - "$cidr" "$gateway" "$bridge" "$vlan" "$skip_ctid" <<'PY' || return 1
 import ipaddress, re, sys
 from pathlib import Path
 cidr, gateway, bridge, vlan, skip_ctid = sys.argv[1:]
@@ -89,7 +133,6 @@ for config in Path("/etc/pve/nodes").glob("*/lxc/*.conf"):
                 network = f"{bridge} (VLAN {vlan})" if vlan else bridge
                 sys.exit(f"{address} on {network} is assigned to CT {config.stem}. Inspect that CT before continuing.")
 PY
-  address=${cidr%/*}
   # A ping from the bare bridge cannot test a tagged guest's VLAN.
   if [[ -z $vlan ]] && [[ -z $skip_ctid || $(pct status "$skip_ctid") != "status: running" ]] &&
       ping -n -q -I "$bridge" -c 1 -W 1 "$address" >/dev/null 2>&1; then
@@ -97,29 +140,55 @@ PY
   fi
 }
 
+valid_network() {
+  local problem
+  if problem=$("$@" 2>&1); then return 0; fi
+  [[ $tui == true ]] || die "$problem"
+  dialog_box "Check network settings" --msgbox "$problem" 0 0
+  return 1
+}
+
 create_container() {
-  local cores ram disk templates storage confirm template volume cached choice
-  echo "1) AI provider or separate Ollama server (2 cores, 4 GiB RAM, 16 GiB disk)"
-  echo "2) Local Qwen and Whisper on CPU (4 cores, 8 GiB RAM, 32 GiB disk)"
-  read -rp "Profile [1]: " choice
-  case ${choice:-1} in
+  local cores ram disk templates storage confirm template volume cached summary
+  choose_option "Summary profile" "How should Amarre summarize posts?" 1 \
+    1 "AI provider or separate Ollama · 2 cores, 4 GiB RAM, 16 GiB disk" \
+    2 "Local Qwen and Whisper · 4 cores, 8 GiB RAM, 32 GiB disk"
+  case $answer in
     1) profile=provider; cores=2; ram=4096; disk=16 ;;
     2) profile=local; cores=4; ram=8192; disk=32 ;;
     *) die "Choose 1 or 2." ;;
   esac
-  templates=$(choose_storage vztmpl local)
-  storage=$(choose_storage rootdir local-lvm)
-  read -rp "Trusted LAN bridge [vmbr0]: " bridge
-  bridge=${bridge:-vmbr0}
-  check_bridge
-  read -rp "Unused private IPv4 address for Amarre, with prefix (e.g. 192.168.1.50/24): " cidr
-  read -rp "IPv4 gateway on that subnet (e.g. 192.168.1.1): " gateway
-  check_address ""
+  choose_storage vztmpl local "Debian template storage"
+  templates=$answer
+  choose_storage rootdir local-lvm "Container disk storage"
+  storage=$answer
+  bridge=vmbr0
+  while :; do
+    ask_value "LAN bridge" "Bridge connected to your trusted LAN" "$bridge"
+    bridge=$answer
+    valid_network check_bridge && break
+  done
+  cidr=''
+  gateway=''
+  while :; do
+    ask_value "Container address" "Unused private IPv4 address with prefix (e.g. 192.168.1.50/24)" "$cidr"
+    cidr=$answer
+    ask_value "LAN gateway" "IPv4 gateway on that subnet (e.g. 192.168.1.1)" "$gateway"
+    gateway=$answer
+    valid_network check_address "" && break
+  done
   ctid=$(pvesh get /cluster/nextid)
   [[ $ctid =~ ^[0-9]+$ ]] || die "Proxmox did not return a container ID."
-  echo "Create CT $ctid (amarre), $profile profile, ${disk} GiB on $storage, $cidr on $bridge?"
-  read -rp "Type yes to create it: " confirm
-  [[ $confirm == yes ]] || { echo "Cancelled."; exit 0; }
+  printf -v summary 'Container %s (amarre)\nProfile: %s\nCPU: %s cores    RAM: %s GiB\nDisk: %s GiB on %s\nTemplate storage: %s\nAddress: %s on %s\nGateway: %s' \
+    "$ctid" "$profile" "$cores" "$((ram / 1024))" "$disk" "$storage" "$templates" "$cidr" "$bridge" "$gateway"
+  if [[ $tui == true ]]; then
+    dialog_box "Create this container?" --yes-button Create --no-button Cancel --defaultno --yesno "$summary" 0 0
+  else
+    echo "$summary"
+    read -rp "Type yes to create it: " confirm
+    [[ $confirm == yes ]] || { echo "Cancelled."; exit 0; }
+  fi
+  echo "Preparing the Debian template for CT $ctid..."
   pveam update
   template=$(pveam available --section system | awk '$2 ~ /^debian-13-standard_.*_amd64\.tar\.(zst|gz|xz)$/ {print $2}' | sort -V | tail -1)
   [[ -n $template ]] || die "Debian 13 amd64 template unavailable."
@@ -154,6 +223,7 @@ if [[ ${1:-} == --resume ]]; then
 else
   create_container
 fi
+address=${cidr%/*}
 
 # Only a new CT or one explicitly marked for recovery reaches this point.
 on_exit() {
@@ -178,6 +248,7 @@ pct exec "$ctid" -- install -d -m 700 /root/amarre-setup
 for file in setup-guest.sh update.sh amarre.service; do
   pct push "$ctid" "$dir/$file" "/root/amarre-setup/$file"
 done
+echo "Installing the $profile profile inside CT $ctid..."
 pct exec "$ctid" -- bash /root/amarre-setup/setup-guest.sh "$profile" "$address"
 pct set "$ctid" --onboot 1 --description "Amarre personal field guide"
 trap - EXIT HUP INT TERM

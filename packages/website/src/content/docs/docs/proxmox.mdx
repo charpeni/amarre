@@ -13,7 +13,7 @@ In the Proxmox web interface, select your server under **Datacenter** and open *
 curl -fsSL https://raw.githubusercontent.com/charpeni/amarre/main/packages/tooling/proxmox.sh | bash
 ```
 
-The installer checks that the host runs amd64 Proxmox VE 8 or 9 and supports Debian 13. It lists the available storage for the Debian template and the container disk. Choose a profile and network address, then confirm the proposed container ID to create it.
+The installer checks that the host runs amd64 Proxmox VE 8 or 9 and supports Debian 13. Use the arrow keys and Enter to pick a profile and storage, then enter the bridge, container address, and gateway. On the review screen, press Tab to select **Create** and Enter to confirm. The installer uses text prompts if `whiptail` is missing. On a minimal host, `apt install whiptail` enables the terminal menus.
 
 | Summary provider                                   | vCPUs |   RAM | Root disk |
 | -------------------------------------------------- | ----: | ----: | --------: |
