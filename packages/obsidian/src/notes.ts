@@ -1,10 +1,8 @@
-import { parseYaml, stringifyYaml } from "obsidian";
+import type { FieldValues as Fields, SyncDocument as Entry } from "@amarre/contracts";
 
 export const entriesDirectory = "Amarre/Entries";
 
 export const topicsDirectory = "Amarre/Topics";
-
-import type { FieldValues as Fields, SyncDocument as Entry } from "@amarre/contracts";
 
 export type { SyncDocument as Entry } from "@amarre/contracts";
 
@@ -15,7 +13,10 @@ export interface LinkedNote {
   fields: Record<keyof Fields, unknown>;
 }
 
-export function readNote(text: string): LinkedNote | null {
+export function readNote(
+  text: string,
+  parseYaml: (text: string) => Record<string, unknown> | null,
+): LinkedNote | null {
   const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
   if (!header) return null;
   const properties: Record<string, unknown> | null = parseYaml(header[1]);
@@ -65,7 +66,11 @@ export function topicPath(topic: string): string {
   return topicsDirectory + "/Topic - " + safeName(topic);
 }
 
-export function renderNote(entry: Entry, previous?: LinkedNote): string {
+export function renderNote(
+  entry: Entry,
+  stringifyYaml: (value: object) => string,
+  previous?: LinkedNote,
+): string {
   const { fields } = entry;
   const properties = {
     ...previous?.properties,
@@ -79,6 +84,14 @@ export function renderNote(entry: Entry, previous?: LinkedNote): string {
     connections: fields.topics.map((topic) => "[[" + topicPath(topic) + "]]"),
   };
   return "---\n" + stringifyYaml(properties).trimEnd() + "\n---\n\n" + fields.summary + "\n";
+}
+
+// Reading Markdown normalizes CRLF. Use the exact stored bytes in a title-only
+// edit as well as in the comparison so sync doesn't pin an untouched summary.
+export function fieldsForSync(local: LinkedNote["fields"], remote: Fields) {
+  return local.summary === remote.summary.replace(/\r\n/g, "\n")
+    ? { ...local, summary: remote.summary }
+    : local;
 }
 
 export function sameFields(local: LinkedNote["fields"], remote: Fields): boolean {

@@ -23,6 +23,7 @@
 !packages/contracts/index.d.ts
 !packages/contracts/package.json
 !packages/obsidian/manifest.json
+!packages/obsidian/notes.test.mts
 !packages/obsidian/package.json
 !packages/obsidian/src/main.ts
 !packages/obsidian/src/notes.ts

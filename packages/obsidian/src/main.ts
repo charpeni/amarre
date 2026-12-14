@@ -4,11 +4,14 @@ import {
   Setting,
   Notice,
   requestUrl,
+  parseYaml,
+  stringifyYaml,
   type App,
   type TFile,
 } from "obsidian";
 import {
   entriesDirectory,
+  fieldsForSync,
   topicsDirectory,
   topicPath,
   readNote,
@@ -179,7 +182,7 @@ class AmarreSync extends Plugin {
         if (!file.path.startsWith(entriesDirectory + "/")) continue;
         try {
           const text = await vault.read(file);
-          const note = readNote(text);
+          const note = readNote(text, parseYaml);
           if (!note) {
             // A temporarily incomplete frontmatter block can hide a renamed linked note.
             if (/^---(?:\r?\n|$)/.test(text) && /^(?:amarre_id|amarre_revision):/m.test(text)) {
@@ -210,28 +213,29 @@ class AmarreSync extends Plugin {
             // Keep below the filesystem byte limit even for multibyte titles.
             const title = Array.from(safeName(remote.fields.title)).slice(0, 45).join("");
             const path = entriesDirectory + "/" + title + " - " + remote.id + ".md";
-            await vault.create(path, renderNote(remote));
+            await vault.create(path, renderNote(remote, stringifyYaml));
             changed++;
           } else {
             const { note, file, text } = local;
+            const fields = fieldsForSync(note.fields, remote.fields);
             const revision = note.properties.amarre_revision;
             let merged = remote;
-            if (resolution?.mode !== "server" && !sameFields(note.fields, remote.fields)) {
+            if (resolution?.mode !== "server" && !sameFields(fields, remote.fields)) {
               merged = await this.api<Entry>("/api/obsidian", {
                 id: remote.id,
-                fields: note.fields,
+                fields,
                 revision: resolution?.mode === "vault" ? remote.revision : revision,
               });
             }
             if (this.stopped) return;
             if (
               revision !== merged.revision ||
-              !sameFields(note.fields, merged.fields) ||
+              !sameFields(fields, merged.fields) ||
               note.properties.source !== merged.url
             ) {
               await vault.process(file, (latest) => {
                 if (text !== latest) throw Error("Edited during sync. Will retry.");
-                return renderNote(merged, note);
+                return renderNote(merged, stringifyYaml, note);
               });
               changed++;
             }

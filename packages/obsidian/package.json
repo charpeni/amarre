@@ -1,11 +1,13 @@
 {
   "name": "@amarre/obsidian",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "AGPL-3.0-only",
+  "type": "module",
   "scripts": {
     "build": "esbuild src/main.ts --bundle --format=cjs --platform=browser --target=es2020 --external:obsidian --outfile=dist/main.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test notes.test.mts"
   },
   "devDependencies": {
     "@amarre/contracts": "workspace:*",
