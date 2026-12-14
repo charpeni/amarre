@@ -15,6 +15,8 @@ Your server keeps the original link, author when available, pasted text, transcr
 
 A paired browser uses a session cookie to reach your server. Notes written as browser-only notes and review progress use browser storage. The app does not send usage analytics or crash reports to the Amarre project.
 
+When you open an X note, your browser connects to X to display the original post. X receives your IP address and the post ID. Amarre requests X’s do-not-track embed setting. Browsing the Field Guide list does not load these embeds.
+
 ## Summaries and speech
 
 - **Local Qwen, Whisper and image text recognition** run on the Amarre host. Downloading a model contacts its distributor. After installation, these tools process the content on the host.

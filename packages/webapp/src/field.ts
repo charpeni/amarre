@@ -6,6 +6,7 @@ import { broadTags, hasAITopic } from "./broad-tags.js";
 import { esc, noteTags } from "./graph.js";
 import { icon } from "./icons.js";
 import { download } from "./vault.js";
+import { originalTweet } from "./tweet.js";
 
 import { element, errorMessage } from "./dom.js";
 import type { Note, PostLink } from "./knowledge.js";
@@ -466,7 +467,9 @@ export function entryDetail(id: string) {
     '<div id="entry-byline" class="source-meta"></div><h2 id="modal-title" style="margin:12px 0"></h2>' +
       '<p class="entry-status" role="status">Status: <strong id="entry-state" data-id="' +
       esc(id) +
-      '"></strong></p><div id="entry-card"></div><div id="entry-retry-panel"></div>',
+      '"></strong></p>' +
+      originalTweet(entry) +
+      '<div id="entry-card"></div><div id="entry-retry-panel"></div>',
     "note",
   );
   updateOpenEntry();
@@ -482,6 +485,9 @@ function updateOpenEntry() {
   const first = !status.textContent;
   if (!first && entry === renderedEntry) return;
   renderedEntry = entry;
+  const saved = document.querySelector("dialog[open] .tweet-saved");
+  if (saved)
+    saved.textContent = entry.evidence?.find((item) => item.kind === "Post text")?.text ?? "";
   const canRetry = entry.state === "Ready" || entry.state === "Needs attention";
   if (status.textContent !== entry.state) status.textContent = entry.state;
   if (first || canRetry) renderEntryCard(entry);
@@ -572,11 +578,14 @@ function renderEntryCard(e: FieldEntry) {
       .join("") +
     (e.warnings || []).map((w) => '<p class="hint">' + esc(w) + "</p>").join("") +
     related +
-    '</div><div class="modal-actions entry-actions"><a class="secondary" href="' +
-    esc(e.url) +
-    '" rel="noopener noreferrer" target="_blank">Original post ' +
-    icon("open", 15) +
-    "</a>" +
+    '</div><div class="modal-actions entry-actions">' +
+    (e.source === "X"
+      ? ""
+      : '<a class="secondary" href="' +
+        esc(e.url) +
+        '" rel="noopener noreferrer" target="_blank">Original post ' +
+        icon("open", 15) +
+        "</a>") +
     (e.state === "Ready"
       ? '<button class="quiet" data-field="edit" data-id="' +
         esc(id) +

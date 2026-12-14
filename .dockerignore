@@ -124,6 +124,7 @@
 !packages/webapp/src/session.ts
 !packages/webapp/src/setup.ts
 !packages/webapp/src/storage.ts
+!packages/webapp/src/tweet.ts
 !packages/webapp/src/vault.ts
 !packages/webapp/tsconfig.json
 !packages/webapp/tsconfig.tools.json

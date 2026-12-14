@@ -1476,6 +1476,43 @@ form .read-option input[type="checkbox"] {
 .source-evidence .secondary {
   margin-top: 10px;
 }
+amarre-tweet {
+  display: block;
+  margin-block: 16px;
+}
+amarre-tweet summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.tweet-content {
+  position: relative;
+  margin-top: 10px;
+}
+.tweet-content iframe {
+  display: block;
+  width: 100%;
+  max-width: 550px;
+  height: 300px;
+  border: 0;
+  margin-bottom: 8px;
+}
+.tweet-content:not(.tweet-ready) iframe {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.tweet-saved {
+  margin: 10px 0;
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tweet-saved:empty,
+.tweet-ready .tweet-saved,
+.tweet-content .hint:empty {
+  display: none;
+}
 .detail-body li {
   font-size: 14px;
   line-height: 1.55;

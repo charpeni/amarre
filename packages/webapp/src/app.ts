@@ -1,4 +1,5 @@
 import "./painting.js";
+import { originalTweet } from "./tweet.js";
 import { Picker, picker } from "./picker.js";
 import { notesKey, readStoredValue } from "./storage.js";
 import { watchPairing } from "./session.js";
@@ -88,9 +89,12 @@ function notify(msg: string) {
 
 function endReads() {
   modal.querySelector<ReaderForm>("form")?.cancelReader?.();
+  modal.querySelector("amarre-tweet")?.remove();
 }
 
-dialog.addEventListener("close", endReads);
+dialog.addEventListener("close", () => {
+  if (!dialog.open) endReads();
+});
 
 function openModal(content: string, layout?: "note") {
   endReads();
@@ -535,6 +539,7 @@ function noteDetail(id: string) {
   if (fieldRecords().some((e) => e.id === id)) return entryDetail(id);
   const n = notes.find((x) => x.id === id);
   if (!n) return;
+  const tweet = originalTweet(n);
   openModal(
     '<div class="detail-head">' +
       art(n) +
@@ -550,7 +555,9 @@ function noteDetail(id: string) {
         ? '<p class="entry-status">Status: <strong>Saved in this browser</strong></p>'
         : "") +
       noteTags(n.topics) +
-      '</div><div class="detail-body"><h3>Key idea</h3><p class="preline">' +
+      "</div>" +
+      tweet +
+      '<div class="detail-body"><h3>Key idea</h3><p class="preline">' +
       esc(n.body || "Add the caption or your takeaway to turn this link into a review question.") +
       "</p>" +
       (n.practice ? "<h3>Put it into practice</h3><p>" + esc(n.practice) + "</p>" : "") +
@@ -566,7 +573,7 @@ function noteDetail(id: string) {
       '">' +
       icon("edit", 15) +
       " Edit note</button>" +
-      (n.url
+      (n.url && !tweet
         ? '<a class="text-link" target="_blank" rel="noopener noreferrer" href="' +
           esc(n.url) +
           '">Original post ' +
