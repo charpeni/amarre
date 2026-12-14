@@ -123,6 +123,7 @@
 !packages/webapp/src/pair.ts
 !packages/webapp/src/picker.ts
 !packages/webapp/src/reader.ts
+!packages/webapp/src/search.ts
 !packages/webapp/src/session.ts
 !packages/webapp/src/setup.ts
 !packages/webapp/src/storage.ts

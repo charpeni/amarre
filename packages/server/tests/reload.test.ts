@@ -46,7 +46,7 @@ test("reloads start with fresh paired data and only static assets can be revalid
   assert.equal(page.headers.get("cache-control"), "no-store");
   const state = JSON.parse((await page.text()).match(statePattern)![1]);
   assert.equal(state.entries[0].title, title);
-  assert.deepEqual(state, await (await get("/api/field")).json());
+  assert.deepEqual(state, await (await get("/api/field?brief=1")).json());
   assert.deepEqual(
     await (await get("/api/field?delta=1&since=" + encodeURIComponent(state.version))).json(),
     { version: state.version },

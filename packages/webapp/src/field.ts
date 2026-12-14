@@ -2,7 +2,7 @@ import { takeInitialState } from "./initial-state.js";
 import { Picker, picker } from "./picker.js";
 import "./assets/garden-search.js";
 import { leavePairedApp } from "./session.js";
-import { broadTags, hasAITopic } from "./broad-tags.js";
+import { savedTime, searchSaves, type SearchHit, type Searchable } from "./search.js";
 import { esc, noteTags } from "./graph.js";
 import { icon } from "./icons.js";
 import { download } from "./vault.js";
@@ -15,6 +15,8 @@ import type { FieldValues } from "@amarre/contracts";
 import { controlText, editableFields, submittedFields, type FieldText } from "./editor.js";
 
 interface FieldEntry extends PostLink, Partial<FieldValues> {
+  brief?: boolean;
+  batch?: string;
   id: string;
   created: number;
   state: string;
@@ -34,7 +36,7 @@ interface FieldActions {
   close(): void;
   changed(): void;
   browserNotes(): Note[];
-  notify(message: string): void;
+  notify(message: string, undo?: () => void): void;
 }
 
 export const isLocalApp = ["http:", "https:"].includes(location.protocol);
@@ -53,21 +55,23 @@ export const fieldRecords = () => records;
 
 const ready = () => records.filter((e) => e.state === "Ready");
 
-export function fieldNotes(includeProcessing = false): Note[] {
-  return (includeProcessing ? records : ready()).map((e) => ({
-    ...e,
-    title: e.title || e.source + " capture",
-    summary: e.summary || "",
-    question: e.question || "",
-    topics: e.topics || [],
-    body: e.summary || "",
-    sample: false,
-    field: true,
-    repetitions: 0,
-    due: 0,
-    practice: (e.takeaways || []).join("\n"),
-    cover: null,
-  }));
+export function fieldNotes(includeProcessing = false, entries = records): Note[] {
+  return (includeProcessing ? entries : entries.filter((entry) => entry.state === "Ready")).map(
+    (e) => ({
+      ...e,
+      title: e.title || e.source + " capture",
+      summary: e.summary || "",
+      question: e.question || "",
+      topics: e.topics || [],
+      body: e.summary || "",
+      sample: false,
+      field: true,
+      repetitions: 0,
+      due: 0,
+      practice: (e.takeaways || []).join("\n"),
+      cover: null,
+    }),
+  );
 }
 
 async function apiResponse(path: string, data?: object) {
@@ -91,6 +95,11 @@ async function api<T = unknown>(path: string, data?: object): Promise<T> {
   return (await apiResponse(path, data)).json();
 }
 
+export async function currentEntries(full = false) {
+  const data = await api<{ entries: FieldEntry[] }>(full ? "/api/field" : "/api/field?brief=1");
+  return data.entries;
+}
+
 export async function refresh(afterWrite = false): Promise<void> {
   if (!isLocalApp) return;
   if (refreshTask) {
@@ -105,7 +114,11 @@ export async function refresh(afterWrite = false): Promise<void> {
         updated?: FieldEntry[];
         removed?: string[];
         version?: string;
-      }>(version ? "/api/field?delta=1&since=" + encodeURIComponent(version) : "/api/field");
+      }>(
+        version
+          ? "/api/field?brief=1&delta=1&since=" + encodeURIComponent(version)
+          : "/api/field?brief=1",
+      );
       const day = new Date().toDateString();
       const changed =
         !loaded || refreshedDay !== day || !!data.entries || !!data.updated || !!failure;
@@ -138,13 +151,43 @@ export async function refresh(afterWrite = false): Promise<void> {
   }
 }
 
-const dayLabel = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-const timeLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+let evidenceKey = "";
+let evidenceTimer: number | undefined;
+let evidenceResults: SearchHit[] = [];
+let searchStatus = "";
+
+// A new query or collection version invalidates older replies, including any
+// in flight when the reader switches between the Library and Field Guide.
+export function searchResults<T extends Searchable>(entries: T[], query: string) {
+  const key = query.trim() && isLocalApp ? version + ":" + query.trim() : "";
+  if (key !== evidenceKey) {
+    clearTimeout(evidenceTimer);
+    evidenceKey = key;
+    evidenceResults = [];
+    searchStatus = "";
+    if (key) {
+      searchStatus = "Searching source text…";
+      evidenceTimer = window.setTimeout(async () => {
+        try {
+          const hits = await api<SearchHit[]>("/api/search", { query: query.trim() });
+          if (key !== evidenceKey) return;
+          evidenceResults = hits;
+          searchStatus = "";
+        } catch (error) {
+          if (key !== evidenceKey) return;
+          searchStatus = "Could not search source text. " + errorMessage(error);
+        }
+        ui.changed();
+      }, 180);
+    }
+  }
+  return {
+    list: searchSaves(entries, query, evidenceResults),
+    status: searchStatus
+      ? '<p class="search-status" role="status">' + esc(searchStatus) + "</p>"
+      : "",
+  };
+}
 
 function postLink(id: string, className: string) {
   return (
@@ -161,10 +204,9 @@ function postLink(id: string, className: string) {
 // Browser-authored notes stay on this device. Only the list combines the two sources.
 function guideEntries() {
   const local = ui.browserNotes().filter((note) => !note.sample);
-  return [
-    ...records,
-    ...local.map((note) => ({ ...note, state: "Ready", takeaways: [note.body] })),
-  ].sort((a, b) => b.created - a.created);
+  return [...records, ...local.map((note) => ({ ...note, state: "Ready" }))].sort(
+    (a, b) => b.created - a.created,
+  );
 }
 
 const hasEntries = () => records.length > 0 || ui.browserNotes().some((note) => !note.sample);
@@ -176,45 +218,13 @@ export function collectionStatus() {
 }
 
 function savedList() {
-  const today = new Date(),
-    yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const query = lookup.trim().toLowerCase();
+  const entries = guideEntries().filter((entry) => !filter || entry.topics?.includes(filter));
+  const { list, status } = searchResults(entries, lookup);
   let lastDate = "",
     items = "";
-  for (const entry of guideEntries()) {
-    if (filter && !entry.topics?.includes(filter)) continue;
-    const date = new Date(entry.created);
-    const day =
-      date.toDateString() === today.toDateString()
-        ? "Today"
-        : date.toDateString() === yesterday.toDateString()
-          ? "Yesterday"
-          : dayLabel.format(date);
-    const time = timeLabel.format(date);
-    if (
-      query &&
-      ![
-        entry.title,
-        entry.author,
-        entry.author && "@" + entry.author.replace(/^@/, ""),
-        entry.source,
-        entry.state,
-        entry.summary,
-        day,
-        time,
-        ...(entry.topics || []),
-        hasAITopic(entry.topics ?? []) ? "AI" : "",
-        ...broadTags(entry.topics ?? []),
-        ...(entry.takeaways || []),
-        ...(entry.evidence || []).map((e) => e.text),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
-    )
-      continue;
-    if (day !== lastDate) {
+  for (const { entry, match } of list) {
+    const { day, time } = savedTime(entry.created);
+    if (!lookup.trim() && day !== lastDate) {
       if (items) items += "</section>";
       items += '<section class="garden-group"><h2 class="garden-date">' + esc(day) + "</h2>";
       lastDate = day;
@@ -229,9 +239,12 @@ function savedList() {
       esc(entry.title || entry.source + " capture") +
       '</span><span class="garden-meta">' +
       esc(meta.join(" · ")) +
-      "</span></a>";
+      "</span>" +
+      match +
+      "</a>";
   }
-  if (items) return items + "</section>";
+  if (items) return status + items + (lastDate ? "</section>" : "");
+  if (status) return status;
   if (lookup || filter) return '<p class="garden-message">No matching saves</p>';
   if (!loaded) return failure ? "" : '<p class="garden-meta">Opening your collection…</p>';
   return '<p class="garden-message">Your saved posts will appear here.</p><button class="garden-link" data-field="capture">Save your first post</button>';
@@ -291,9 +304,141 @@ function fieldMenu() {
       )
     : "";
   ui.open(
-    '<h2 id="modal-title">Field guide</h2><nav class="garden-menu" aria-label="Field guide tools"><button data-field="capture">Save a post</button><a href="#map">Knowledge map</a><a href="#desk">Learning desk</a><a href="#library">Library</a><button data-field="summary-settings">Summary settings</button><button data-field="phone">Share from your phone</button><button data-field="obsidian">Sync with Obsidian</button><button data-field="transfer">Export or import collection</button><button data-field="devices">Paired devices</button><a href="/about/">About Amarre</a><a href="/about/privacy/">Privacy</a><a href="https://github.com/charpeni/amarre" rel="noreferrer">Source on GitHub</a><a href="/integrations/amarre-source.tar.gz" download>Source for this build</a><button data-field="unpair">Unpair this browser</button></nav>' +
+    '<h2 id="modal-title">Field guide</h2><nav class="garden-menu" aria-label="Field guide tools"><button data-field="capture">Save a post</button><a href="#map">Knowledge map</a><a href="#desk">Learning desk</a><a href="#library">Library</a><button data-field="summary-settings">Summary settings</button><button data-field="phone">Share from your phone</button><button data-field="obsidian">Sync with Obsidian</button><button data-field="transfer">Export or import collection</button><button data-field="trash">Trash and Slack imports</button><button data-field="devices">Paired devices</button><a href="/about/">About Amarre</a><a href="/about/privacy/">Privacy</a><a href="https://github.com/charpeni/amarre" rel="noreferrer">Source on GitHub</a><a href="/integrations/amarre-source.tar.gz" download>Source for this build</a><button data-field="unpair">Unpair this browser</button></nav>' +
       filters,
   );
+}
+
+interface TrashItem {
+  id: string;
+  removed: number;
+  title?: string;
+  url: string;
+  state: string;
+}
+
+async function changeTrash(item: Pick<TrashItem, "id" | "removed">, action: "restore" | "delete") {
+  await api("/api/trash/change", { id: item.id, removed: item.removed, action });
+  await refresh(true);
+}
+
+async function moveEntry(id: string) {
+  const entry = records.find((e) => e.id === id);
+  if (
+    !entry ||
+    !confirm(
+      "Move this post to Trash on all paired devices? Existing Obsidian files stay in your vault.",
+    )
+  )
+    return;
+  try {
+    const { undo } = await api<{ undo: Pick<TrashItem, "id" | "removed"> }>("/api/trash", {
+      id,
+      state: entry.state,
+      revision: entry.revision,
+      sourceRevision: entry.sourceRevision,
+    });
+    ui.close();
+    await refresh(true);
+    ui.notify("Moved to Trash.", async () => {
+      try {
+        await changeTrash(undo, "restore");
+        ui.notify("Post restored.");
+      } catch (error) {
+        ui.notify(errorMessage(error));
+      }
+    });
+  } catch (error) {
+    alert(errorMessage(error));
+  }
+}
+
+async function trashMenu(message = "") {
+  ui.open(`<h2 id="modal-title">Trash and Slack imports</h2>
+    <p>Trashed posts stay on this server until you delete them permanently. Obsidian files are left alone. Restoring a queued post resumes processing.</p>
+    <p role="status" class="hint">Loading…</p><div id="trash-items"></div>`);
+  const list = element("#trash-items");
+  const status = element('[role="status"]', list.parentElement!);
+  try {
+    const items = await api<TrashItem[]>("/api/trash");
+    if (!list.isConnected) return;
+    const batches = new Map<string, FieldEntry[]>();
+    for (const entry of records) {
+      if (!entry.batch) continue;
+      const group = batches.get(entry.batch) ?? [];
+      group.push(entry);
+      batches.set(entry.batch, group);
+    }
+    status.textContent = message;
+    list.innerHTML =
+      "<h3>Trash</h3>" +
+      (items.length
+        ? items
+            .map(
+              (item, index) =>
+                `<div class="trash-row"><span>${item.title ? "<strong>" + esc(item.title) + "</strong><br>" : ""}${esc(item.url)}<br>
+      <small>Removed ${esc(new Date(item.removed).toLocaleString())}${item.state === "Queued" ? " · Resumes on restore" : ""}</small></span>
+      <button class="secondary" data-restore="${index}">Restore</button>
+      <button class="quiet trash-action" data-delete="${index}">Delete permanently</button></div>`,
+            )
+            .join("")
+        : "<p>Trash is empty.</p>") +
+      (batches.size
+        ? "<h3>Slack imports</h3><p>Move posts added by one import to Trash. Existing posts and jobs already running stay in your collection.</p>" +
+          [...batches]
+            .map(
+              ([batch, group]) => `<div class="trash-row">
+        <details><summary>${esc(new Date(group[0].created).toLocaleString())} · ${group.length} ${group.length === 1 ? "post" : "posts"}</summary><ul>${group.map((e) => "<li>" + esc(e.title || e.url) + "</li>").join("")}</ul></details>
+        <button class="quiet trash-action" data-batch="${esc(batch)}">Move import to Trash</button></div>`,
+            )
+            .join("")
+        : "");
+    list.onclick = async (event) => {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      try {
+        const { batch, restore, delete: permanent } = button.dataset;
+        if (batch) {
+          if (
+            !confirm(
+              "Move the posts from this import to Trash on all devices? Your Obsidian files will stay in place.",
+            )
+          )
+            return;
+          const result = await api<{ count: number; processing: number }>("/api/trash", { batch });
+          await refresh(true);
+          if (list.isConnected)
+            await trashMenu(
+              "Moved " +
+                result.count +
+                " to Trash. " +
+                (result.processing ? result.processing + " still processing." : ""),
+            );
+        } else {
+          const item = items[Number(restore ?? permanent)];
+          if (
+            permanent &&
+            !confirm(
+              "Permanently delete “" +
+                (item.title || item.url) +
+                "” and its evidence from Amarre? This cannot be undone." +
+                (item.title ? "\n\n" + item.url : ""),
+            )
+          )
+            return;
+          await changeTrash(item, permanent ? "delete" : "restore");
+          if (list.isConnected) await trashMenu(permanent ? "Post deleted." : "Post restored.");
+        }
+      } catch (error) {
+        status.textContent = errorMessage(error);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  } catch (error) {
+    status.textContent = errorMessage(error);
+  }
 }
 
 function collectionTransfer() {
@@ -330,13 +475,19 @@ function collectionTransfer() {
     submit.disabled = true;
     status.textContent = "Importing collection…";
     try {
-      const { imported, skipped } = await api<{ imported: number; skipped: number }>(
-        "/api/collection/import",
-        file,
-      );
+      const { imported, skipped, paused } = await api<{
+        imported: number;
+        skipped: number;
+        paused?: number;
+      }>("/api/collection/import", file);
       form.reset();
       status.textContent =
-        "Imported " + imported + ". Already in your collection: " + skipped + ".";
+        "Imported " +
+        imported +
+        ". Already in your collection: " +
+        skipped +
+        "." +
+        (paused ? " " + paused + " unfinished. Reprocess these entries to continue." : "");
       await refresh(true);
     } catch (error) {
       status.textContent = errorMessage(error);
@@ -433,8 +584,8 @@ async function phone() {
   }
 }
 
-export function savePost(url: string) {
-  return api<{ message: string }>("/api/collect", { url });
+export function savePost(url: string, batch?: string) {
+  return api<{ message: string; id: string; state: string }>("/api/collect", { url, batch });
 }
 
 export function capture() {
@@ -483,7 +634,11 @@ function updateOpenEntry() {
   const status = document.querySelector<HTMLElement>("dialog[open] #entry-state");
   if (!status) return;
   const entry = records.find((item) => item.id === status.dataset.id);
-  if (!entry) return;
+  if (!entry) {
+    ui.close();
+    ui.notify("This post is no longer in the collection.");
+    return;
+  }
   const first = !status.textContent;
   if (!first && entry === renderedEntry) return;
   renderedEntry = entry;
@@ -492,13 +647,15 @@ function updateOpenEntry() {
     saved.textContent = entry.evidence?.find((item) => item.kind === "Post text")?.text ?? "";
   const canRetry = entry.state === "Ready" || entry.state === "Needs attention";
   if (status.textContent !== entry.state) status.textContent = entry.state;
-  if (first || canRetry) renderEntryCard(entry);
-  const edit = document.querySelector<HTMLButtonElement>("#entry-card [data-field=edit]");
-  if (edit) edit.disabled = entry.state !== "Ready";
+  renderEntryCard(entry);
   const panel = element("#entry-retry-panel");
   const details = panel.querySelector("details");
-  const submit = panel.querySelector<HTMLButtonElement>("button");
-  if (submit) submit.disabled = !canRetry;
+  const submit = panel.querySelector<HTMLButtonElement>("#field-retry button");
+  if (submit) submit.disabled = !canRetry || !!entry.brief;
+  if (entry.brief && canRetry) {
+    void loadDetail(entry, status);
+    return;
+  }
   // Keep the open form and its original revisions while the reader is typing.
   const input = panel.querySelector("textarea");
   if (
@@ -509,6 +666,31 @@ function updateOpenEntry() {
     return;
   if (canRetry) renderRetryForm(entry, panel);
   else panel.replaceChildren();
+}
+
+async function loadDetail(entry: FieldEntry, status: HTMLElement) {
+  try {
+    const detail = await api<FieldEntry>("/api/field/" + encodeURIComponent(entry.id));
+    if (!status.isConnected || !status.closest("dialog[open]") || renderedEntry !== entry) return;
+    const index = records.indexOf(entry);
+    if (index < 0) return;
+    records[index] = { ...detail, batch: entry.batch };
+    updateOpenEntry();
+  } catch (error) {
+    if (!status.isConnected || renderedEntry !== entry) return;
+    const form = document.querySelector("#field-retry");
+    if (form) {
+      element(".form-error", form).textContent =
+        errorMessage(error) + " Copy your draft before reopening this entry.";
+      return;
+    }
+    element("#entry-retry-panel").innerHTML =
+      '<p role="alert">' +
+      esc(errorMessage(error)) +
+      '</p><button class="secondary" data-field="reload-entry" data-id="' +
+      esc(entry.id) +
+      '">Reload entry</button>';
+  }
 }
 
 function renderEntryCard(e: FieldEntry) {
@@ -548,7 +730,6 @@ function renderEntryCard(e: FieldEntry) {
   const card = element("#entry-card");
   const description =
     e.summary ||
-    e.error ||
     (e.state === "Ready" || e.state === "Needs attention"
       ? ""
       : "Processing continues after you close this entry.");
@@ -578,6 +759,9 @@ function renderEntryCard(e: FieldEntry) {
           "</p></details>",
       )
       .join("") +
+    (e.error && !e.warnings?.includes(e.error)
+      ? '<p class="hint" role="status">' + esc(e.error) + "</p>"
+      : "") +
     (e.warnings || []).map((w) => '<p class="hint">' + esc(w) + "</p>").join("") +
     related +
     '</div><div class="modal-actions entry-actions">' +
@@ -588,12 +772,17 @@ function renderEntryCard(e: FieldEntry) {
         '" rel="noopener noreferrer" target="_blank">Original post ' +
         icon("open", 15) +
         "</a>") +
-    (e.state === "Ready"
+    (!e.brief && e.state === "Ready"
       ? '<button class="quiet" data-field="edit" data-id="' +
         esc(id) +
         '">' +
         icon("edit", 15) +
         "Edit entry</button>"
+      : "") +
+    (["Ready", "Queued", "Needs attention"].includes(e.state)
+      ? '<button class="quiet trash-action" data-field="remove-entry" data-id="' +
+        esc(id) +
+        '">Move to Trash</button>'
       : "") +
     "</div>";
   for (const section of card.querySelectorAll<HTMLDetailsElement>("details[data-evidence]")) {
@@ -724,6 +913,12 @@ export function setupField(actions: FieldActions) {
           ui.notify(errorMessage(error));
         }
         return;
+      case "reload-entry":
+        return entryDetail(btn.dataset.id!);
+      case "remove-entry":
+        return moveEntry(btn.dataset.id!);
+      case "trash":
+        return trashMenu();
       case "transfer":
         return collectionTransfer();
       case "devices":

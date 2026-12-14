@@ -46,7 +46,14 @@ export function collectionCommand(command: "export" | "import", args: string[]) 
   }
   const db = openCollectionDatabase(dataDirectory);
   try {
-    const { imported, skipped } = importCollection(db, archive);
+    const { imported, skipped, paused } = importCollection(db, archive);
+    if (paused)
+      console.log(
+        "Paused " +
+          paused +
+          (paused === 1 ? " unfinished entry." : " unfinished entries.") +
+          " Reprocess in the Field Guide to continue.",
+      );
     console.log(
       "Imported " + imported + " entries. Skipped " + skipped + " already in this collection.",
     );

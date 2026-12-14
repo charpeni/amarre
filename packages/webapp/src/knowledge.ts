@@ -195,6 +195,12 @@ export function suggestedTopics(body: string, known: string[]) {
   return topicsFrom([...matches, ...hashtags].join(","));
 }
 
+export function randomId() {
+  // LAN HTTP supports getRandomValues even when randomUUID is unavailable.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function makeNote(
   link: PostLink,
   title: string,
@@ -208,9 +214,7 @@ export function makeNote(
     (first
       ? first.slice(0, 85)
       : link.source + " post " + link.url.split("/").filter(Boolean).at(-1));
-  // Local-network HTTP supports getRandomValues even when randomUUID is unavailable.
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const id = randomId();
   return {
     id,
     ...link,
@@ -226,6 +230,42 @@ export function makeNote(
     cover: null,
     sample: false,
   };
+}
+
+// A title-only edit must not replace a newer body, topic list or review history.
+export function mergeBrowserNote(base: Note, latest: Note | undefined, draft: Note) {
+  if (!latest) throw Error("This note was removed in another tab. Copy your draft before closing.");
+  const next = { ...latest };
+  for (const key of ["title", "body", "question", "topics", "url", "author"] as const) {
+    const before = JSON.stringify(base[key]);
+    const after = JSON.stringify(draft[key]);
+    const current = JSON.stringify(latest[key]);
+    if (after === before || after === current) continue;
+    if (current !== before)
+      throw Error(
+        "Both tabs changed the " + key + ". Copy your draft and reopen the note to compare.",
+      );
+    Object.assign(next, { [key]: draft[key] });
+    if (key === "body") next.summary = draft.summary;
+    if (key === "url") next.source = draft.source;
+  }
+  return next;
+}
+
+export function cleanupCandidates(
+  notes: Note[],
+  preview: Map<string, string>,
+  accepted: Map<string, string>,
+  entries: readonly { id: string; state: string; error?: string }[],
+) {
+  const ready = new Set(
+    entries.filter((entry) => entry.state === "Ready" && !entry.error).map((entry) => entry.id),
+  );
+  return notes.filter(
+    (note) =>
+      preview.get(note.id) === JSON.stringify(note) &&
+      ready.has(accepted.get(urlKey(note.url)) ?? ""),
+  );
 }
 
 export function importMessages(raw: string, jsonFile = false): PostLink[] {

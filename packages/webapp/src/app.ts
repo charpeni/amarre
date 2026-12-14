@@ -12,6 +12,8 @@ import {
   updateFieldList,
   fieldNotes,
   fieldRecords,
+  currentEntries,
+  searchResults,
   collectionStatus,
   entryDetail,
   isLocalApp,
@@ -24,13 +26,16 @@ import {
   topicsFrom,
   suggestedTopics,
   makeNote,
+  randomId,
+  mergeBrowserNote,
+  cleanupCandidates,
   importMessages,
   topicGraph,
 } from "./knowledge.js";
 import { vaultFiles, zipFiles, download } from "./vault.js";
 import { icon, slackLogo, obsLogo } from "./icons.js";
 import { esc, graph, noteTags } from "./graph.js";
-import { broadTags, broadTagName, hasAITopic, mapTopics } from "./broad-tags.js";
+import { broadTags, broadTagName, mapTopics } from "./broad-tags.js";
 
 import { element, errorMessage } from "./dom.js";
 import type { Note, PostLink } from "./knowledge.js";
@@ -60,6 +65,8 @@ let notes: Note[] = [],
   session: ReviewSession | null = null,
   toastTimer: number | undefined,
   editing: string | null = null,
+  editingBase: Note | undefined,
+  displayedFields: FormData | undefined,
   view: keyof typeof pages = "desk";
 let persistenceProblem = false;
 try {
@@ -81,12 +88,27 @@ function persist(next = notes) {
   }
 }
 
-function notify(msg: string) {
+function notify(msg: string, undo?: () => void) {
   const el = element("#toast");
   el.textContent = msg;
+  if (undo) {
+    const button = document.createElement("button");
+    button.textContent = "Undo";
+    button.onclick = () => {
+      button.disabled = true;
+      undo();
+    };
+    el.append(button);
+  }
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
+  toastTimer = setTimeout(
+    () => {
+      el.classList.remove("show");
+      el.replaceChildren();
+    },
+    undo ? 10000 : 4200,
+  );
 }
 
 function endReads() {
@@ -179,7 +201,7 @@ function art(n: Note) {
         "</span>";
 }
 
-function noteRow(n: Note) {
+function noteRow(n: Note, match = "") {
   return (
     '<button class="note-row" data-note="' +
     esc(n.id) +
@@ -192,9 +214,14 @@ function noteRow(n: Note) {
     esc(n.state && n.state !== "Ready" ? n.state : n.topics[0] || "Unsorted") +
     '</span></span><span class="note-title">' +
     esc(n.title) +
-    '</span><span class="note-desc">' +
-    esc(n.summary || (n.field ? n.url : "Add the post text or a takeaway to review this save.")) +
-    '</span></span><span class="row-out">' +
+    "</span>" +
+    (match ||
+      '<span class="note-desc">' +
+        esc(
+          n.summary || (n.field ? n.url : "Add the post text or a takeaway to review this save."),
+        ) +
+        "</span>") +
+    '</span><span class="row-out">' +
     icon("chevron", 15) +
     "</span></button>"
   );
@@ -303,7 +330,10 @@ function desk() {
       '<a class="text-link" href="#library">View library ' + icon("chevron", 15) + "</a>",
     ) +
     '<div class="note-list">' +
-    (saved.slice(0, 5).map(noteRow).join("") ||
+    (saved
+      .slice(0, 5)
+      .map((note) => noteRow(note))
+      .join("") ||
       collectionStatus() ||
       empty(
         "Your library is ready",
@@ -343,35 +373,20 @@ function empty(title: string, desc: string, action?: string, label?: string) {
   );
 }
 
-function resultNotes(saved: Note[]) {
-  let list = saved.filter(
-    (n) =>
-      (filter === "All sources" || n.source === filter) &&
-      [
-        n.title,
-        n.body,
-        n.url,
-        n.author,
-        ...n.topics,
-        hasAITopic(n.topics) ? "AI" : "",
-        ...broadTags(n.topics),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q.toLowerCase()),
-  );
-  if (sort === "Title A–Z") list.sort((a, b) => a.title.localeCompare(b.title));
-  if (sort === "Oldest first") list.reverse();
-  return list;
-}
-
 function libraryResults() {
   const saved = ordered();
   const status = collectionStatus();
   if (!saved.length && status) return status;
-  const list = resultNotes(saved);
+  const { list, status: searchStatus } = searchResults(
+    saved.filter((n) => filter === "All sources" || n.source === filter),
+    q,
+  );
+  if (sort === "Title A–Z") list.sort((a, b) => a.entry.title.localeCompare(b.entry.title));
+  if (sort === "Oldest first") list.sort((a, b) => a.entry.created - b.entry.created);
+  if (!list.length && searchStatus) return status + searchStatus;
   return (
     status +
+    searchStatus +
     '<div class="results-meta">' +
     plural(list.length, "save") +
     '</div><div class="note-list">' +
@@ -382,7 +397,7 @@ function libraryResults() {
           "new",
           "Save a post",
         )
-      : list.map(noteRow).join("") ||
+      : list.map(({ entry, match }) => noteRow(entry, match)).join("") ||
         empty(
           "No matching saves",
           "Try another search or source.",
@@ -588,6 +603,7 @@ function noteDetail(id: string) {
 
 function noteForm(n?: Note) {
   editing = n?.id || null;
+  editingBase = n && structuredClone(n);
   const val = (k: keyof Note) => esc(n?.[k] || "");
   openModal(
     '<span class="modal-icon">' +
@@ -618,7 +634,10 @@ function noteForm(n?: Note) {
       "</div></form>",
     n ? "note" : undefined,
   );
-  attachReader(element<ReaderForm>("#note-form"), n);
+  const form = element<ReaderForm>("#note-form");
+  if (n) element<HTMLTextAreaElement>("[name=body]", form).value = n.body;
+  displayedFields = n ? new FormData(form) : undefined;
+  attachReader(form, n);
 }
 
 function importer() {
@@ -647,7 +666,7 @@ function previewSlackImport(form: ReaderForm, links: PostLink[]) {
   preview.innerHTML = `<div class="import-summary"><strong>${plural(newLinks.length, "new post")}</strong>
     ${alreadySaved ? `<p>${plural(alreadySaved, "post")} already saved.</p>` : ""}
     <details open><summary>Review ${plural(links.length, "link")}</summary><ul>${links.map((link) => "<li>" + esc(link.url) + "</li>").join("")}</ul></details>
-    ${copies.length ? `<label class="read-option"><input type="checkbox" name="replaceCopies"> Remove ${plural(copies.length, "matching browser note")} after saving the links to the Field Guide</label><p class="hint">Matching notes can include ones you wrote by hand. Removing them also removes their edits and review history.</p>` : ""}
+    ${copies.length ? `<label class="read-option"><input type="checkbox" name="replaceCopies"> Review ${plural(copies.length, "matching browser note")} for removal after import</label><p class="hint">Matching notes can include ones you wrote by hand. Removing them also removes their edits and review history.</p>` : ""}
     ${isLocalApp ? "" : '<label>Topics for all imported posts<input name="topics" placeholder="e.g. Learning, Attention"></label>'}
     <p id="import-progress" role="status"></p><button type="button" class="primary">${newLinks.length ? "Import " + plural(newLinks.length, "post") : "Update browser copies"}</button></div>`;
   const confirm = element<HTMLButtonElement>("button", preview);
@@ -658,7 +677,8 @@ function previewSlackImport(form: ReaderForm, links: PostLink[]) {
       confirm.disabled = !replace.checked;
     };
   }
-  const accepted = new Set<string>();
+  const accepted = new Map<string, string>();
+  const batchId = randomId();
   confirm.onclick = async () => {
     if (form.dataset.importing) return;
     if (!isLocalApp) {
@@ -691,11 +711,11 @@ function previewSlackImport(form: ReaderForm, links: PostLink[]) {
     let failure = "";
     for (const [index, link] of batch.entries()) {
       if (controller.signal.aborted) return;
-      if (accepted.has(link.url)) continue;
+      if (accepted.has(urlKey(link.url))) continue;
       status.textContent = "Saving " + (index + 1) + " of " + batch.length + "…";
       try {
-        await savePost(link.url);
-        accepted.add(link.url);
+        const saved = await savePost(link.url, batchId);
+        accepted.set(urlKey(link.url), saved.id);
       } catch (ex) {
         failure ||= errorMessage(ex);
       }
@@ -707,26 +727,76 @@ function previewSlackImport(form: ReaderForm, links: PostLink[]) {
     for (const control of controls) control.disabled = false;
     if (failure) {
       status.textContent = "";
-      const remaining = batch.filter((link) => !accepted.has(link.url));
+      const remaining = batch.filter((link) => !accepted.has(urlKey(link.url)));
       error.textContent = plural(remaining.length, "link") + " still to save. " + failure;
       confirm.textContent = "Retry remaining links";
       return;
     }
-    if (replace?.checked) {
-      try {
-        if (persistenceProblem) throw Error("Browser storage unavailable.");
-        const latest = parseLibrary(readStoredValue(notesKey));
-        if (!persist(latest.filter((n) => originals.get(n.id) !== JSON.stringify(n)))) return;
-      } catch {
-        error.textContent = "Links saved. The browser notes could not be read for removal.";
-        return;
-      }
-    }
+    if (replace?.checked) return reviewCleanup(originals, accepted);
     close();
     location.hash = "field";
     render();
     notify(plural(batch.length, "post") + " in your Field Guide.");
   };
+}
+
+function reviewCleanup(originals: Map<string, string>, accepted: Map<string, string>) {
+  openModal(`<h2 id="modal-title">Review browser notes</h2>
+  <p>Only unchanged browser notes with a ready Field Guide entry can be removed. This deletes their local edits and review history.</p>
+  <div id="cleanup-list"></div><p role="status" class="hint"></p>
+  <div class="modal-actions"><button class="secondary" id="check-copies">Check again</button>
+  <button class="secondary" id="backup-copies">Export Markdown</button>
+  <button class="primary" id="remove-copies" disabled>Remove browser notes</button>
+  <button class="quiet" data-action="close">Done</button></div>`);
+  const list = element("#cleanup-list", modal);
+  const status = element('[role="status"]', modal);
+  const remove = element<HTMLButtonElement>("#remove-copies", modal);
+  const backup = element<HTMLButtonElement>("#backup-copies", modal);
+  const check = element<HTMLButtonElement>("#check-copies", modal);
+  let reviewed: Note[] = [];
+
+  async function review(confirm = false) {
+    check.disabled = remove.disabled = backup.disabled = true;
+    status.textContent = "Checking saved posts…";
+    try {
+      const entries = await currentEntries();
+      if (!list.isConnected) return;
+      if (persistenceProblem) throw Error("Browser storage unavailable.");
+      const latest = parseLibrary(readStoredValue(notesKey));
+      const candidates = cleanupCandidates(latest, originals, accepted, entries);
+      if (confirm) {
+        const ids = new Set(reviewed.map((n) => n.id));
+        const ready = new Set(candidates.filter((n) => ids.has(n.id)).map((n) => n.id));
+        if (ready.size && !persist(latest.filter((n) => !ready.has(n.id))))
+          throw Error("Could not update browser storage.");
+        for (const id of ready) originals.delete(id);
+        render();
+        notify("Removed " + plural(ready.size, "browser note") + ".");
+      }
+      reviewed = candidates.filter((n) => originals.has(n.id));
+      list.innerHTML = reviewed.length
+        ? "<ul>" +
+          reviewed
+            .map((n) => "<li><strong>" + esc(n.title) + "</strong><br>" + esc(n.url) + "</li>")
+            .join("") +
+          "</ul>"
+        : "";
+      status.textContent = originals.size
+        ? plural(reviewed.length, "note") +
+          " ready to remove. Unfinished, unavailable or changed copies will stay in this browser."
+        : "Cleanup complete.";
+      backup.disabled = remove.disabled = !reviewed.length;
+    } catch (error) {
+      status.textContent = errorMessage(error);
+    } finally {
+      check.disabled = false;
+    }
+  }
+
+  check.onclick = () => review();
+  backup.onclick = () => download(zipFiles(vaultFiles(reviewed)), "Amarre-browser-notes.zip");
+  remove.onclick = () => review(true);
+  void review();
 }
 
 function exporter() {
@@ -746,9 +816,9 @@ function exporter() {
   updateStats();
 }
 
-function exportNotes() {
+function exportNotes(entries = fieldRecords()) {
   const includeStarters = modal.querySelector<HTMLInputElement>("#include-starters")?.checked;
-  return [...fieldNotes(), ...notes.filter((n) => !n.sample || includeStarters)];
+  return [...fieldNotes(false, entries), ...notes.filter((n) => !n.sample || includeStarters)];
 }
 
 function updateStats() {
@@ -1045,8 +1115,14 @@ document.addEventListener("click", async (e) => {
       render();
       return;
     case "download":
-      download(zipFiles(vaultFiles(exportNotes())), "Amarre-vault.zip");
-      notify("Your Markdown export is ready.");
+      try {
+        const entries = isLocalApp ? await currentEntries(true) : [];
+        if (!el.isConnected || !dialog.open) return;
+        download(zipFiles(vaultFiles(exportNotes(entries))), "Amarre-vault.zip");
+        notify("Your Markdown export is ready.");
+      } catch (error) {
+        element("#export-stats").textContent = errorMessage(error);
+      }
       return;
   }
 });
@@ -1064,11 +1140,14 @@ document.addEventListener("input", (e) => {
     element("#results").innerHTML = libraryResults();
   }
   if (e.target.name === "messages") {
+    importRead++;
     element<HTMLInputElement>("#import-file").value = "";
     element("#import-preview").innerHTML = "";
     element('#import-form button[type="submit"]').hidden = false;
   }
 });
+let importRead = 0;
+
 document.addEventListener("change", async (e) => {
   if (!(e.target instanceof HTMLInputElement || e.target instanceof Picker)) return;
   if (e.target.id === "source-filter") {
@@ -1092,15 +1171,24 @@ document.addEventListener("change", async (e) => {
   ) {
     const f = e.target.files[0],
       form = element<ReaderForm>("#import-form");
+    const read = ++importRead;
+    const messages = element<HTMLTextAreaElement>('[name="messages"]', form);
+    messages.value = "";
+    element("#import-preview", form).replaceChildren();
+    element('#import-form button[type="submit"]', form).hidden = false;
+    element(".form-error", form).textContent = "";
     if (f.size > 5000000) {
       element(".form-error", form).textContent = "Choose a file smaller than 5 MB.";
       return;
     }
     try {
-      element<HTMLTextAreaElement>('[name="messages"]', form).value = await f.text();
+      const text = await f.text();
+      if (read !== importRead || !form.isConnected) return;
+      messages.value = text;
       form.requestSubmit();
     } catch {
-      element(".form-error", form).textContent = "This file could not be read.";
+      if (read === importRead)
+        element(".form-error", form).textContent = "This file could not be read.";
     }
   }
 });
@@ -1136,7 +1224,14 @@ document.addEventListener("submit", async (e) => {
     )
       return;
     data = new FormData(form);
-    const old = notes.find((n) => n.id === editing),
+    let latest: Note[];
+    try {
+      latest = parseLibrary(readStoredValue(notesKey));
+    } catch {
+      err.textContent = "Cannot check for newer edits. Copy your draft before closing.";
+      return;
+    }
+    const old = editingBase,
       url = String(data.get("url") || "").trim(),
       link = old?.sample ? { url: "", source: old.source } : postURL(url);
     if (!link) {
@@ -1146,7 +1241,9 @@ document.addEventListener("submit", async (e) => {
     if (
       link.url &&
       urlKey(old?.url || "") !== urlKey(link.url) &&
-      libraryNotes().some((n) => urlKey(n.url) === urlKey(link.url))
+      [...latest, ...fieldRecords()].some(
+        (n) => n.id !== editing && urlKey(n.url) === urlKey(link.url),
+      )
     ) {
       err.textContent = "This post is already in your library.";
       return;
@@ -1170,20 +1267,23 @@ document.addEventListener("submit", async (e) => {
     fresh.author =
       form.importedAuthor ?? (old && urlKey(old.url) === urlKey(link.url) ? old.author : "");
     if (old) {
-      Object.assign(old, {
-        author: fresh.author,
-        title: fresh.title,
-        body: fresh.body,
-        summary: fresh.summary,
-        question: fresh.question,
-        topics: fresh.topics,
-        ...link,
-      });
-    } else notes.unshift(fresh);
-    const saved = persist();
+      // Preserve untouched text and list items exactly as stored even when
+      // the browser normalizes line breaks or the editor trims whitespace.
+      for (const key of ["title", "body", "topics", "question", "url"] as const) {
+        if (data.get(key) === displayedFields?.get(key)) Object.assign(fresh, { [key]: old[key] });
+      }
+      const index = latest.findIndex((n) => n.id === old.id);
+      try {
+        latest[index] = mergeBrowserNote(old, latest[index], fresh);
+      } catch (error) {
+        err.textContent = errorMessage(error);
+        return;
+      }
+    } else latest.unshift(fresh);
+    if (!persist(latest)) return;
     close();
     render();
-    if (saved) notify(old ? "Note updated." : "Post saved to your library.");
+    notify(old ? "Note updated." : "Post saved to your library.");
   }
   if (form.id === "import-form" && !form.dataset.importing) {
     element("#import-preview", form).replaceChildren();

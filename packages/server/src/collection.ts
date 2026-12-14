@@ -59,7 +59,9 @@ export class Collection {
       | undefined;
   }
 
-  capture(input: unknown) {
+  capture(input: unknown, batch?: unknown) {
+    if (batch !== undefined && (typeof batch !== "string" || !/^[0-9a-f]{32}$/.test(batch)))
+      throw new AppError("Invalid import batch.");
     const shared = Array.isArray(input)
       ? input.filter((v) => typeof v === "string").join(" ")
       : input;
@@ -76,9 +78,16 @@ export class Collection {
       const captured = transaction(this.db, () => {
         const inserted = this.db
           .prepare(
-            "INSERT OR IGNORE INTO entries(id,identity,url,source,created,state) VALUES(?,?,?,?,?,'Queued')",
+            "INSERT OR IGNORE INTO entries(id,identity,url,source,created,state,import_batch) VALUES(?,?,?,?,?,'Queued',?)",
           )
-          .run(identifier(), identity, url, source === "share" ? "Instagram" : source, Date.now());
+          .run(
+            identifier(),
+            identity,
+            url,
+            source === "share" ? "Instagram" : source,
+            Date.now(),
+            batch ?? null,
+          );
         const row = this.row("SELECT id,state FROM entries WHERE identity=?", identity)!;
         return {
           id: row.id,
@@ -92,7 +101,138 @@ export class Collection {
     throw new AppError("The share did not contain an Instagram post, Reel, or X status link.");
   }
 
-  snapshot(since: string | null, delta: boolean) {
+  // Only send the matching passages. A query can match a title and a transcript,
+  // or two different attachments, so keep at least one hit for each word.
+  searchEvidence(query: unknown) {
+    if (typeof query !== "string" || query.length > 512)
+      throw new AppError("Use a search of up to 512 characters.");
+    const fold = (text: string) =>
+      text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'");
+    const phrase = fold(query.trim().replace(/\s+/g, " "));
+    if (!phrase) return [];
+    const terms = [...new Set([phrase, ...phrase.split(" ")])];
+    if (terms.length > 33) throw new AppError("Use at most 32 search words.");
+    const hits: { id: string; evidence: Evidence[] }[] = [];
+    for (const row of this.db
+      .prepare("SELECT id, json_extract(result,'$.evidence') AS evidence FROM entries")
+      .iterate()) {
+      if (!row.evidence) continue;
+      const remaining = new Set(terms);
+      const evidence: Evidence[] = [];
+      for (const { kind, text } of JSON.parse(String(row.evidence)) as Evidence[]) {
+        const plain = text.replace(/\s+/g, " ");
+        const lower = fold(plain);
+        for (const word of remaining) {
+          const start = lower.indexOf(word);
+          if (start < 0) continue;
+          const from = Math.max(0, start - 52);
+          const excerpt = plain.slice(from, start + word.length + 96);
+          evidence.push({
+            kind,
+            text: (from ? "…" : "") + excerpt + (from + excerpt.length < plain.length ? "…" : ""),
+          });
+          const matched = fold(excerpt);
+          for (const term of remaining) if (matched.includes(term)) remaining.delete(term);
+        }
+        if (!remaining.size) break;
+      }
+      if (evidence.length) hits.push({ id: String(row.id), evidence });
+    }
+    return hits;
+  }
+
+  trashList() {
+    return this.db
+      .prepare(`SELECT id, removed, json_extract(item,'$.url') AS url,
+      json_extract(item,'$.state') AS state,
+      json_extract(json_extract(item,'$.result'),'$.title') AS title
+      FROM trash ORDER BY removed DESC`)
+      .all();
+  }
+
+  moveToTrash({ id, batch, revision, sourceRevision, state }: JsonObject) {
+    return transaction(this.db, () => {
+      const individual = typeof id === "string";
+      if (!individual && (typeof batch !== "string" || !/^[0-9a-f]{32}$/.test(batch)))
+        throw new AppError("Choose a post or import.");
+      const rows = individual
+        ? this.rows("SELECT * FROM entries WHERE id=?", id)
+        : this.rows("SELECT * FROM entries WHERE import_batch=?", batch);
+      if (!rows.length) throw new AppError("This save is no longer available.", 409);
+      const move = this.db.prepare("INSERT INTO trash(id,removed,item) VALUES(?,?,?)");
+      const remove = this.db.prepare("DELETE FROM entries WHERE id=?");
+      const removed = Date.now();
+      const undo: { id: string; removed: number }[] = [];
+      for (const row of rows) {
+        if (!["Ready", "Needs attention", "Queued"].includes(row.state)) {
+          if (individual) throw new AppError("Wait for this post to finish processing.", 409);
+          continue;
+        }
+        if (
+          individual &&
+          (row.state !== state ||
+            fingerprint(row.supplied) !== sourceRevision ||
+            (row.state === "Ready" && document(row).revision !== revision))
+        )
+          throw new AppError("This entry changed. Reopen it before moving it to Trash.", 409);
+        const trashId = identifier();
+        move.run(trashId, removed, JSON.stringify(row));
+        remove.run(row.id);
+        undo.push({ id: trashId, removed });
+      }
+      return {
+        count: undo.length,
+        processing: rows.length - undo.length,
+        undo: individual ? undo[0] : undefined,
+      };
+    });
+  }
+
+  changeTrash({ id, removed, action }: JsonObject) {
+    if (
+      typeof id !== "string" ||
+      !Number.isSafeInteger(removed) ||
+      (action !== "restore" && action !== "delete")
+    )
+      throw new AppError("Choose an item in Trash.");
+    const restored = transaction(this.db, () => {
+      const saved = this.db
+        .prepare("SELECT item FROM trash WHERE id=? AND removed=?")
+        .get(id, removed);
+      if (!saved) throw new AppError("Trash changed. Reopen it and try again.", 409);
+      const row: Row = JSON.parse(String(saved.item));
+      if (action === "restore") {
+        const inserted = this.db
+          .prepare(`INSERT OR IGNORE INTO entries
+          (id,identity,url,source,created,state,result,supplied,error,replace_revision,import_batch)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+          .run(
+            row.id,
+            row.identity,
+            row.url,
+            row.source,
+            row.created,
+            row.state,
+            row.result,
+            row.supplied,
+            row.error,
+            row.replace_revision,
+            row.import_batch ?? null,
+          );
+        if (!inserted.changes)
+          throw new AppError(
+            "That post or ID is already in your collection. Both copies have been kept.",
+            409,
+          );
+      }
+      this.db.prepare("DELETE FROM trash WHERE id=?").run(id);
+      return action === "restore" && row.state === "Queued";
+    });
+    if (restored) this.wake();
+    return { id };
+  }
+
+  snapshot(since: string | null, delta: boolean, brief = false, entryId?: string) {
     return transaction(
       this.db,
       () => {
@@ -115,16 +255,19 @@ export class Collection {
               .all(seq)
               .map((r) => String(r.entry_id))
           : [];
-        const rows = incremental
-          ? this.rows(
-              "SELECT * FROM entries WHERE id IN (" + ids.map(() => "?").join(",") + ")",
-              ...ids,
-            )
-          : this.rows("SELECT * FROM entries ORDER BY created DESC");
+        const rows = entryId
+          ? this.rows("SELECT * FROM entries WHERE id=?", entryId)
+          : incremental
+            ? this.rows(
+                "SELECT * FROM entries WHERE id IN (" + ids.map(() => "?").join(",") + ")",
+                ...ids,
+              )
+            : this.rows("SELECT * FROM entries ORDER BY created DESC");
         const entries = rows.map((row) => {
           const { id, url, source, created, state, error, supplied } = row;
           const result = JSON.parse(row.result);
           delete result._edited;
+          if (brief) delete result.evidence;
           if (state === "Ready") result.revision = document(row, result).revision;
           return {
             ...result,
@@ -134,7 +277,7 @@ export class Collection {
             created,
             state,
             error,
-            supplied,
+            ...(brief ? { brief: true, batch: row.import_batch ?? undefined } : { supplied }),
             sourceRevision: fingerprint(supplied),
             // Lets the editor offer an explicit acknowledgement without matching warning text.
             sourceCleared:

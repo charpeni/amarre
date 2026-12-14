@@ -127,3 +127,70 @@ test("Slack JSON accepts message links, unfurls and rich-text blocks", async () 
   assert.throws(() => importMessages("[invalid", true), /JSON file could not be read/);
   assert.throws(() => importMessages('{"channels":[]}', true), /list of messages/);
 });
+
+test("browser note edits merge by field, preserve reviews and refuse stale overwrites", async () => {
+  const { makeNote, postURL, mergeBrowserNote } = await import(
+    new URL("../../webapp/dist/knowledge.js", import.meta.url).href
+  );
+  const base = makeNote(postURL("https://x.com/test/status/123"), "First", "Body");
+  const latest = { ...base, body: "Newer body", summary: "Newer body", repetitions: 3 };
+  const draft = { ...base, title: "Edited title" };
+  assert.deepEqual(mergeBrowserNote(base, latest, draft), { ...latest, title: draft.title });
+  assert.throws(
+    () => mergeBrowserNote(base, latest, { ...draft, body: "Another body" }),
+    /Both tabs/,
+  );
+  assert.throws(() => mergeBrowserNote(base, undefined, draft), /removed/);
+});
+
+test("cleanup requires accepted, ready, unchanged copies, including on a second review", async () => {
+  const { makeNote, postURL, cleanupCandidates, urlKey } = await import(
+    new URL("../../webapp/dist/knowledge.js", import.meta.url).href
+  );
+  const states = ["Ready", "Queued", "Needs attention", "Ready", "Ready", "Ready"];
+  const notes = states.map((_, i) =>
+    makeNote(postURL("https://x.com/test/status/" + i), "Note " + i, "Personal text"),
+  );
+  const originals = new Map(notes.map((n) => [n.id, JSON.stringify(n)]));
+  const accepted = new Map(notes.map((n, i) => [urlKey(n.url), String(i)]));
+  const entries = states.map((state, i) => ({
+    id: String(i),
+    state,
+    error: i === 4 ? "Interrupted" : "",
+  }));
+  notes[3].body = "Changed";
+  entries.pop();
+  assert.deepEqual(cleanupCandidates(notes, originals, accepted, entries), [notes[0]]);
+  notes[0].repetitions++;
+  assert.deepEqual(cleanupCandidates(notes, originals, accepted, entries), []);
+});
+
+test("search ranks phrases, matches across sources and safely highlights evidence", async () => {
+  const { searchSaves } = await import(
+    new URL("../../webapp/dist/search.js", import.meta.url).href
+  );
+  const first = {
+    id: "1",
+    created: 5,
+    source: "X",
+    url: "https://x.com/test/status/1",
+    title: "Prompts that feel ambitious",
+    question: "Recall",
+    topics: ["Design"],
+  };
+  const second = { ...first, id: "2", title: "Ambitious prompts" };
+  const hits = [{ id: "1", evidence: [{ kind: "Transcript", text: "<example> café’s workshop" }] }];
+  const ranked = searchSaves([first, second], "ambitious prompts", hits);
+  assert.deepEqual(
+    ranked.map((hit: { entry: { id: string } }) => hit.entry.id),
+    ["2", "1"],
+  );
+  const results = searchSaves([first, second], "cafe's recall", hits);
+  assert.equal(results.length, 1);
+  assert.match(results[0].match, /Recall/);
+  const excerpt = searchSaves([first], "cafe's", hits)[0].match;
+  assert.match(excerpt, /Transcript/);
+  assert.match(excerpt, /&lt;example&gt; <mark>café’s<\/mark>/);
+  assert.equal(searchSaves([first], "status/1").length, 1);
+  assert.equal(searchSaves([first], "workshop missing", hits).length, 0);
+});

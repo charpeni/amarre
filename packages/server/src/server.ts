@@ -114,7 +114,15 @@ export function application(directory = dataDirectory, processEntry = makeEntry)
       throw new AppError("Pair this browser with the host code to use this feature.", 403);
   });
   const capture = async (c: RequestContext) =>
-    c.json(await store(c, () => collection.capture(c.var.body.url)), 202);
+    c.json(
+      await store(c, () =>
+        collection.capture(
+          c.var.body.url,
+          c.req.path === "/api/collect" ? c.var.body.batch : undefined,
+        ),
+      ),
+      202,
+    );
   app.use("*", async (c, next) => {
     c.header("cache-control", "no-store");
     c.header("x-content-type-options", "nosniff");
@@ -164,7 +172,7 @@ export function application(directory = dataDirectory, processEntry = makeEntry)
       const state =
         page === "setup"
           ? await summarySettings(c)
-          : await requestDb(() => (authorized(c) ? collection.snapshot(null, false) : null));
+          : await requestDb(() => (authorized(c) ? collection.snapshot(null, false, true) : null));
       if (state === null || !(await requestDb(() => authorized(c)))) return asset(c, "/pair.html");
       return appPage(c, page, state);
     } catch (error) {
@@ -266,9 +274,33 @@ export function application(directory = dataDirectory, processEntry = makeEntry)
   paired.get("/api/field", async (c) =>
     c.json(
       await store(c, () =>
-        collection.snapshot(c.req.query("since") ?? null, c.req.query("delta") === "1"),
+        collection.snapshot(
+          c.req.query("since") ?? null,
+          c.req.query("delta") === "1",
+          c.req.query("brief") === "1",
+        ),
       ),
     ),
+  );
+  paired.get("/api/field/:id", async (c) => {
+    const entry = await store(
+      c,
+      () => collection.snapshot(null, false, false, c.req.param("id")).entries?.[0],
+    );
+    if (!entry) throw new AppError("This entry is no longer available.", 404);
+    return c.json(entry);
+  });
+  paired.post("/api/search", async (c) =>
+    c.json(await store(c, () => collection.searchEvidence(c.var.body.query))),
+  );
+  paired.get("/api/trash", owner, async (c) =>
+    c.json(await store(c, () => collection.trashList())),
+  );
+  paired.post("/api/trash", owner, async (c) =>
+    c.json(await store(c, () => collection.moveToTrash(c.var.body))),
+  );
+  paired.post("/api/trash/change", owner, async (c) =>
+    c.json(await store(c, () => collection.changeTrash(c.var.body))),
   );
   paired.post("/api/collect", capture);
   paired.get("/api/obsidian", async (c) =>

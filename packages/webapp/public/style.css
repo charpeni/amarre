@@ -1678,3 +1678,55 @@ amarre-tweet summary {
   background: #283532;
   border-color: #283532;
 }
+#toast.show:has(button) {
+  pointer-events: auto;
+}
+#toast button {
+  color: inherit;
+  text-decoration: underline;
+  margin-left: 1em;
+  padding-block: 4px;
+}
+.trash-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.trash-row > :first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trash-row summary {
+  cursor: pointer;
+}
+.trash-action {
+  color: #983f30;
+}
+#trash-items h3 {
+  margin-top: 24px;
+}
+#cleanup-list,
+.trash-row ul {
+  overflow-wrap: anywhere;
+  padding-inline-start: 20px;
+}
+.search-passage,
+.search-status {
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  margin-block: 4px;
+}
+.search-passage mark {
+  background: #ffe2a2;
+  color: #402e13;
+  border-radius: 2px;
+}
+.search-passage strong {
+  font-weight: 600;
+  margin-inline-end: 4px;
+}

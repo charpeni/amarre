@@ -88,10 +88,16 @@ export function importCollection(db: DatabaseSync, archive: unknown) {
   const entries: unknown[] = archive.entries;
   return transaction(db, () => {
     const byId = db.prepare("SELECT identity FROM entries WHERE id=?");
+    // A vault file can still point at an entry in Trash. Do not reassign
+    // that ID to an unrelated post when importing an archive.
+    const inTrash = db.prepare(
+      "SELECT json_extract(item,'$.identity') AS identity FROM trash WHERE json_extract(item,'$.id')=? LIMIT 1",
+    );
     const insert = db.prepare(
       "INSERT INTO entries(id,identity,url,source,created,state,result,supplied,error) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(identity) DO NOTHING",
     );
-    let imported = 0;
+    let imported = 0,
+      pausedCount = 0;
     for (const [index, item] of entries.entries()) {
       if (
         !object(item) ||
@@ -111,7 +117,8 @@ export function importCollection(db: DatabaseSync, archive: unknown) {
       }
       const post = identify(item.url);
       const existing = byId.get(item.id);
-      if (existing && existing.identity !== post.identity)
+      const linked = existing ?? inTrash.get(item.id);
+      if (linked && linked.identity !== post.identity)
         throw new AppError(
           "Entry " +
             (index + 1) +
@@ -125,7 +132,7 @@ export function importCollection(db: DatabaseSync, archive: unknown) {
         state = typeof item.result.title === "string" ? "Ready" : "Needs attention";
         error = paused;
       }
-      imported += Number(
+      const added = Number(
         insert.run(
           item.id,
           post.identity,
@@ -138,7 +145,13 @@ export function importCollection(db: DatabaseSync, archive: unknown) {
           error,
         ).changes,
       );
+      imported += added;
+      if (item.state === "Pending") pausedCount += added;
     }
-    return { imported, skipped: entries.length - imported };
+    return {
+      imported,
+      skipped: entries.length - imported,
+      ...(pausedCount ? { paused: pausedCount } : {}),
+    };
   });
 }

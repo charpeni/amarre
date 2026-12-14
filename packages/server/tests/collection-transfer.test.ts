@@ -111,6 +111,20 @@ test("web and local CLI share one portable file without credentials or worker si
     assert.equal((await post(archive, headers)).status, 403);
     assert.equal((await fetch(base + "/api/collection/export", { headers })).status, 403);
   }
+  for (const headers of [delegated, { authorization: "Bearer " + token }] as Record<
+    string,
+    string
+  >[]) {
+    assert.equal((await fetch(base + "/api/trash", { headers })).status, 403);
+    for (const path of ["/api/trash", "/api/trash/change"]) {
+      const denied = await fetch(base + path, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      assert.equal(denied.status, 403);
+    }
+  }
   const response = await post(archive, owner);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { imported: 1, skipped: 0 });
@@ -137,7 +151,9 @@ test("web and local CLI share one portable file without credentials or worker si
       [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), ...args],
       { encoding: "utf8", env: { ...process.env, AMARRE_DATA: directory } },
     );
-  assert.equal(cli(["import", file]).status, 0);
+  const imported = cli(["import", file]);
+  assert.equal(imported.status, 0);
+  assert.match(imported.stdout, /Paused 1/);
   const again = cli(["import", file]);
   assert.equal(again.status, 0);
   assert.match(again.stdout, /Skipped 2/);
@@ -167,4 +183,110 @@ test("web and local CLI share one portable file without credentials or worker si
   assert.equal(delta.updated.find((e: typeof ready) => e.id === pending.id).state, "Reading post");
   assert.deepEqual(await (await post(restored, owner)).json(), { imported: 0, skipped: 2 });
   assert.equal((await post({ ...archive, version: 99 }, owner)).status, 400);
+});
+
+test("import reports interrupted jobs even with a previous summary", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "amarre-paused-"));
+  const app = application(dir);
+  t.after(() => {
+    app.collection.stop();
+    app.collection.db.close();
+    rmSync(dir, { recursive: true });
+  });
+  const interrupted = { ...archive, entries: [{ ...ready, state: "Pending" }] };
+  assert.deepEqual(importCollection(app.collection.db, interrupted), {
+    imported: 1,
+    skipped: 0,
+    paused: 1,
+  });
+  const [entry] = app.collection.snapshot(null, false).entries!;
+  assert.equal(entry.summary, ready.result.summary);
+  assert.match(entry.error, /Reprocess/);
+  assert.deepEqual(importCollection(app.collection.db, interrupted), { imported: 0, skipped: 1 });
+});
+
+test("brief lists omit private evidence and search returns only matching excerpts", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "amarre-brief-"));
+  const { collection } = application(dir);
+  t.after(() => {
+    collection.stop();
+    collection.db.close();
+    rmSync(dir, { recursive: true });
+  });
+  importCollection(collection.db, archive);
+  const first = collection.snapshot(null, false, true);
+  const [brief] = first.entries!;
+  assert.equal("supplied" in brief, false);
+  assert.equal("evidence" in brief, false);
+  assert.ok(brief.revision);
+  assert.equal(
+    collection.snapshot(null, false, false, freshId).entries![0].supplied,
+    ready.supplied,
+  );
+  const [hit] = collection.searchEvidence("design older");
+  assert.equal(hit.id, freshId);
+  assert.equal(hit.evidence.length, 1);
+  assert.equal(hit.evidence[0].kind, "Transcript");
+  assert.deepEqual(collection.searchEvidence("missing"), []);
+  assert.throws(() => collection.searchEvidence("x".repeat(513)), /512/);
+});
+
+test("trash preserves linked IDs, removes from sync and exports, and guards against stale actions", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "amarre-trash-"));
+  const { collection: c } = application(dir);
+  t.after(() => {
+    c.stop();
+    c.db.close();
+    rmSync(dir, { recursive: true });
+  });
+  importCollection(c.db, archive);
+  const first = c.snapshot(null, false, true);
+  const [entry] = first.entries!;
+  assert.throws(() => c.moveToTrash({ ...entry, revision: "stale" }), /changed/);
+  const undo = c.moveToTrash(entry).undo!;
+  assert.equal(c.trashList()[0].title, ready.result.title);
+  assert.deepEqual(c.snapshot(first.version, true, true).removed, [freshId]);
+  assert.deepEqual(c.documents(), []);
+  assert.deepEqual(exportCollection(c.db).entries, []);
+  assert.deepEqual(c.searchEvidence("older"), []);
+  assert.throws(
+    () =>
+      importCollection(c.db, {
+        ...archive,
+        entries: [{ ...ready, url: "https://x.com/example/status/98765" }],
+      }),
+    /existing ID/,
+  );
+  c.changeTrash({ ...undo, action: "restore" });
+  assert.deepEqual(exportCollection(c.db), archive);
+  assert.equal(c.documents()[0].id, freshId);
+  const again = c.moveToTrash(entry).undo!;
+  assert.throws(() => c.changeTrash({ ...undo, action: "delete" }), /Trash changed/);
+  importCollection(c.db, archive);
+  assert.throws(() => c.changeTrash({ ...again, action: "restore" }), /Both copies/);
+  assert.equal(c.trashList().length, 1);
+  c.changeTrash({ ...again, action: "delete" });
+  assert.equal(c.trashList().length, 0);
+  assert.deepEqual(exportCollection(c.db), archive);
+});
+
+test("removing a Slack import leaves prior saves and active workers alone", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "amarre-batch-"));
+  const { collection: c } = application(dir);
+  t.after(() => {
+    c.stop();
+    c.db.close();
+    rmSync(dir, { recursive: true });
+  });
+  const batch = "b".repeat(32);
+  importCollection(c.db, archive);
+  c.capture(ready.url, batch);
+  const queued = c.capture("https://x.com/example/status/121", batch);
+  const active = c.capture("https://x.com/example/status/122", batch);
+  c.db.prepare("UPDATE entries SET state='Reading post' WHERE id=?").run(active.id);
+  assert.throws(() => c.moveToTrash({ id: active.id }), /finish processing/);
+  assert.equal(c.moveToTrash({ batch }).count, 1);
+  assert.equal(c.trashList().length, 1);
+  const ids = c.snapshot(null, false).entries!.map((r) => r.id);
+  assert.ok(ids.includes(freshId) && ids.includes(active.id) && !ids.includes(queued.id));
 });
