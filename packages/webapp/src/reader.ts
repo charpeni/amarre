@@ -189,35 +189,3 @@ export function attachReader(form: ReaderForm, knownNote?: Note) {
     if (postURL(url.value.trim())) timer = setTimeout(start, 350);
   });
 }
-
-// Two workers keep large Slack imports responsive and avoid bursts of platform requests.
-export async function enrichLinks(
-  notes: Note[],
-  signal: AbortSignal,
-  onProgress: (finished: number, total: number) => void,
-) {
-  const queue = notes.filter((n) => !n.body.trim());
-  let next = 0,
-    finished = 0,
-    stopped = false;
-
-  async function worker() {
-    while (next < queue.length && !signal.aborted && !stopped) {
-      const note = queue[next++];
-      try {
-        const post = await readPost(note.url, signal);
-        if (signal.aborted) return;
-        Object.assign(note, { url: post.url, body: post.body, author: post.author });
-        const first = post.body.split(/(?<=[.!?])\s+|\n/)[0];
-        note.title = first.slice(0, 85);
-        note.summary = first.slice(0, 175);
-      } catch (error) {
-        if (signal.aborted) return;
-        if (error instanceof Error && "status" in error && error.status === 429) stopped = true;
-      }
-      onProgress(++finished, queue.length);
-    }
-  }
-
-  await Promise.all([worker(), worker()]);
-}

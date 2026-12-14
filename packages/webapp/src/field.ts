@@ -91,7 +91,7 @@ async function api<T = unknown>(path: string, data?: object): Promise<T> {
   return (await apiResponse(path, data)).json();
 }
 
-async function refresh(afterWrite = false): Promise<void> {
+export async function refresh(afterWrite = false): Promise<void> {
   if (!isLocalApp) return;
   if (refreshTask) {
     if (!afterWrite) return refreshTask;
@@ -433,6 +433,10 @@ async function phone() {
   }
 }
 
+export function savePost(url: string) {
+  return api<{ message: string }>("/api/collect", { url });
+}
+
 export function capture() {
   ui.open(
     '<span class="modal-icon">' +
@@ -445,9 +449,7 @@ export function capture() {
     const btn = element<HTMLButtonElement>("button", form);
     btn.disabled = true;
     try {
-      const entry = await api<{ message: string }>("/api/collect", {
-        url: element<HTMLInputElement>('[name="url"]', form).value,
-      });
+      const entry = await savePost(element<HTMLInputElement>('[name="url"]', form).value);
       ui.close();
       await refresh(true);
       ui.changed();

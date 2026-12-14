@@ -960,6 +960,9 @@ textarea {
   margin: 5px 0;
 }
 .import-summary ul {
+  max-height: 12em;
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding-left: 18px;
   margin-bottom: 15px;
 }

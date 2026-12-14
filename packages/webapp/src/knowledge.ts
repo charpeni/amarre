@@ -130,16 +130,13 @@ export function postURL(raw: string): PostLink | null {
       return null;
     let path;
     if (host === "instagram.com") {
-      path = u.pathname.match(/^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)\/?$/);
-      if (!path) {
-        const share = u.pathname.match(/^\/share\/(?:(?:p|r|reel)\/)?[\w-]{1,100}\/?$/);
-        return share
-          ? {
-              url: "https://www.instagram.com" + u.pathname.replace(/\/?$/, "/"),
-              source: "Instagram",
-            }
-          : null;
-      }
+      if (/^\/share\/(?:(?:p|r|reel)\/)?[\w-]{1,100}\/?$/.test(u.pathname))
+        return {
+          url: "https://www.instagram.com" + u.pathname.replace(/\/?$/, "/"),
+          source: "Instagram",
+        };
+      path = u.pathname.match(/^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]{1,80})\/?$/);
+      if (!path) return null;
       return {
         url:
           "https://www.instagram.com/" +
@@ -152,7 +149,7 @@ export function postURL(raw: string): PostLink | null {
     }
     if (!["twitter.com", "x.com"].includes(host)) return null;
     path = u.pathname.match(
-      /^\/(?:([\w]+)\/status|i\/web\/status)\/(\d+)(?:\/(?:photo|video)\/\d+)?\/?$/,
+      /^\/(?:([\w]{1,30})\/status|i\/web\/status)\/(\d{1,24})(?:\/(?:photo|video)\/\d+)?\/?$/,
     );
     if (!path) return null;
     return { url: "https://x.com/" + (path[1] || "i/web") + "/status/" + path[2], source: "X" };
@@ -231,59 +228,69 @@ export function makeNote(
   };
 }
 
-export function importMessages(raw: string): Note[] {
-  let groups: string[];
-  const trimmed = raw.trim();
-  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-    let data: unknown;
-    try {
-      data = JSON.parse(trimmed);
-    } catch {
-      throw Error(
-        "This JSON could not be read. Choose a Slack message JSON file or paste the messages as text.",
-      );
+export function importMessages(raw: string, jsonFile = false): PostLink[] {
+  const links = new Map<string, PostLink>();
+
+  function extract(text: string) {
+    // Slack's <url|label> syntax can display a different URL as the label.
+    const plain = text.replace(/<(https?:\/\/[^<>|\s]+)\|[^<>\n]*>/gi, " $1 ");
+    const urls =
+      plain.match(
+        /(?:https?:\/\/|(?<![\w.@/:=-])(?:(?:www|mobile|m)\.)?(?:x|twitter|instagram)\.com\/)[^\s,<>|"'“”‘’()[\]{}]+/gi,
+      ) ?? [];
+    for (const url of urls) {
+      const candidate = url.replace(/[.,;:!?…]+$/, "");
+      const link = postURL(/^https?:/i.test(candidate) ? candidate : "https://" + candidate);
+      if (link) {
+        const key = urlKey(link.url);
+        if (!links.has(key)) links.set(key, link);
+      }
     }
+  }
+
+  // Read message text, link previews and rich-text blocks from Slack exports.
+  function readContent(value: unknown) {
+    if (typeof value === "string") return extract(value);
+    if (Array.isArray(value)) {
+      value.forEach(readContent);
+    } else if (value && typeof value === "object") {
+      const content = value as Record<string, unknown>;
+      if (content.type === "link" && typeof content.url === "string") return extract(content.url);
+      for (const field of [
+        "text",
+        "url",
+        "original_url",
+        "title_link",
+        "from_url",
+        "title",
+        "attachments",
+        "blocks",
+        "elements",
+        "fields",
+      ]) {
+        if (content[field] !== undefined) readContent(content[field]);
+      }
+    }
+  }
+
+  let data: unknown;
+  if (jsonFile || /^\s*[[{]/.test(raw)) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      // A copied Slack timestamp such as [10:42 AM] also starts with a bracket.
+      if (jsonFile) throw Error("This JSON file could not be read.");
+    }
+  }
+  if (data === undefined) {
+    extract(raw);
+  } else {
     const messages = data && typeof data === "object" && "messages" in data ? data.messages : data;
     if (!Array.isArray(messages))
       throw Error("Choose a Slack JSON file containing a list of messages.");
-    groups = messages.map((message: unknown) => {
-      if (!message || typeof message !== "object") return "";
-      const text: string[] = [];
-      if ("text" in message && typeof message.text === "string") text.push(message.text);
-      if ("attachments" in message && Array.isArray(message.attachments)) {
-        for (const item of message.attachments as unknown[]) {
-          if (!item || typeof item !== "object") continue;
-          if ("original_url" in item && typeof item.original_url === "string")
-            text.push(item.original_url);
-          if ("title" in item && typeof item.title === "string") text.push(item.title);
-          if ("text" in item && typeof item.text === "string") text.push(item.text);
-        }
-      }
-      return text.join(" ");
-    });
-  } else {
-    groups = trimmed.split(/\n\s*\n/).flatMap((block) => {
-      const lines = block.split("\n");
-      return lines.filter((l) => /https?:\/\//.test(l)).length > 1 ? lines : [block];
-    });
+    readContent(messages);
   }
-  const notes: Note[] = [],
-    seen = new Set<string>();
-  for (const group of groups) {
-    const urls = group.match(/https?:\/\/[^\s<>|]+/g) || [];
-    const body = group
-      .replace(/<https?:\/\/[^>]+>/g, "")
-      .replace(/https?:\/\/[^\s<>|]+/g, "")
-      .replace(/&amp;/g, "&")
-      .trim();
-    for (const rawURL of urls) {
-      const link = postURL(rawURL.replace(/[.,;)]+$/, ""));
-      if (!link || seen.has(urlKey(link.url))) continue;
-      seen.add(urlKey(link.url));
-      notes.push(makeNote(link, "", body));
-    }
-  }
-  return notes;
+  return [...links.values()];
 }
 
 export function topicGraph(notes: ReadonlyArray<Pick<Note, "topics">>) {

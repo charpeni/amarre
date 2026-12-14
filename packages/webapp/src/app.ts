@@ -6,6 +6,8 @@ import { watchPairing } from "./session.js";
 import {
   setupField,
   capture,
+  savePost,
+  refresh as refreshField,
   fieldView,
   updateFieldList,
   fieldNotes,
@@ -14,7 +16,7 @@ import {
   entryDetail,
   isLocalApp,
 } from "./field.js";
-import { attachReader, readerAvailable, readerControls, enrichLinks } from "./reader.js";
+import { attachReader, readerControls } from "./reader.js";
 import {
   parseLibrary,
   postURL,
@@ -31,7 +33,7 @@ import { esc, graph, noteTags } from "./graph.js";
 import { broadTags, broadTagName, hasAITopic, mapTopics } from "./broad-tags.js";
 
 import { element, errorMessage } from "./dom.js";
-import type { Note } from "./knowledge.js";
+import type { Note, PostLink } from "./knowledge.js";
 import type { ReaderForm } from "./reader.js";
 
 interface ReviewSession {
@@ -56,7 +58,6 @@ let notes: Note[] = [],
   selectedTopic = "",
   selectedArea = "",
   session: ReviewSession | null = null,
-  pending: Note[] = [],
   toastTimer: number | undefined,
   editing: string | null = null,
   view: keyof typeof pages = "desk";
@@ -67,9 +68,10 @@ try {
   persistenceProblem = true;
 }
 
-function persist() {
+function persist(next = notes) {
   try {
-    localStorage.setItem(notesKey, JSON.stringify(notes));
+    localStorage.setItem(notesKey, JSON.stringify(next));
+    notes = next;
     persistenceProblem = false;
     return true;
   } catch {
@@ -113,7 +115,6 @@ function dismissDialog() {
   endReads();
   dialog.close();
   editing = null;
-  pending = [];
   displayedPost = undefined;
 }
 
@@ -621,14 +622,111 @@ function noteForm(n?: Note) {
 }
 
 function importer() {
-  pending = [];
   openModal(
     '<span class="modal-icon">' +
       slackLogo +
-      '</span><h2 id="modal-title">Import from Slack</h2><p class="intro">Paste messages from your self-DM, including any captions or takeaways. You can also choose a Slack message JSON file.</p><form id="import-form"><label>Messages<textarea name="messages" rows="6" placeholder="Paste your Instagram and X links here…"></textarea></label><label class="file-label">' +
+      '</span><h2 id="modal-title">Import from Slack</h2><p class="intro">Paste your Slack messages or choose an export. Amarre extracts each Instagram or X post link and ignores the surrounding conversation.</p><form id="import-form"><label>Messages<textarea name="messages" rows="6" placeholder="Paste your Instagram and X links here…"></textarea></label><label class="file-label">' +
       icon("file", 17) +
       ' Choose a JSON or text file<input id="import-file" type="file" accept=".json,.txt,application/json,text/plain"></label><p class="form-error" role="alert"></p><div id="import-preview"></div><div class="modal-actions"><button class="primary" type="submit">Preview import</button><button class="quiet" type="button" data-action="close">Cancel</button></div></form>',
   );
+}
+
+function previewSlackImport(form: ReaderForm, links: PostLink[]) {
+  if (!links.length) throw Error("No Instagram post, reel, or X status links were found.");
+  const existing = new Set((isLocalApp ? fieldRecords() : notes).map((n) => urlKey(n.url)));
+  const keys = new Set(links.map((link) => urlKey(link.url)));
+  // Older Slack imports and manual notes share the same browser format. Only replace
+  // copies the user saw at preview, and only if they still have the same contents.
+  const copies = isLocalApp ? notes.filter((n) => keys.has(urlKey(n.url))) : [];
+  const originals = new Map(copies.map((n) => [n.id, JSON.stringify(n)]));
+  const newLinks = links.filter((link) => !existing.has(urlKey(link.url)));
+  if (!newLinks.length && !copies.length) throw Error("These posts are already in your library.");
+
+  const preview = element("#import-preview", form);
+  const alreadySaved = links.length - newLinks.length;
+  preview.innerHTML = `<div class="import-summary"><strong>${plural(newLinks.length, "new post")}</strong>
+    ${alreadySaved ? `<p>${plural(alreadySaved, "post")} already saved.</p>` : ""}
+    <details open><summary>Review ${plural(links.length, "link")}</summary><ul>${links.map((link) => "<li>" + esc(link.url) + "</li>").join("")}</ul></details>
+    ${copies.length ? `<label class="read-option"><input type="checkbox" name="replaceCopies"> Remove ${plural(copies.length, "matching browser note")} after saving the links to the Field Guide</label><p class="hint">Matching notes can include ones you wrote by hand. Removing them also removes their edits and review history.</p>` : ""}
+    ${isLocalApp ? "" : '<label>Topics for all imported posts<input name="topics" placeholder="e.g. Learning, Attention"></label>'}
+    <p id="import-progress" role="status"></p><button type="button" class="primary">${newLinks.length ? "Import " + plural(newLinks.length, "post") : "Update browser copies"}</button></div>`;
+  const confirm = element<HTMLButtonElement>("button", preview);
+  const replace = preview.querySelector<HTMLInputElement>('[name="replaceCopies"]');
+  if (!newLinks.length && replace) {
+    confirm.disabled = true;
+    replace.onchange = () => {
+      confirm.disabled = !replace.checked;
+    };
+  }
+  const accepted = new Set<string>();
+  confirm.onclick = async () => {
+    if (form.dataset.importing) return;
+    if (!isLocalApp) {
+      const topics = topicsFrom(element<HTMLInputElement>('[name="topics"]', preview).value);
+      const current = new Set(notes.map((n) => urlKey(n.url)));
+      const added = newLinks
+        .filter((link) => !current.has(urlKey(link.url)))
+        .map((link) => makeNote(link, "", "", topics));
+      if (!persist([...added, ...notes])) return;
+      close();
+      location.hash = "library";
+      render();
+      notify("Imported " + plural(added.length, "post") + ".");
+      return;
+    }
+
+    form.dataset.importing = "1";
+    const controller = new AbortController();
+    form.cancelReader = () => controller.abort();
+    const controls = form.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement
+    >('input,textarea,button:not([data-action="close"])');
+    for (const control of controls) control.disabled = true;
+    const error = element(".form-error", form);
+    const status = element('[role="status"]', preview);
+    error.textContent = "";
+    // Confirm existing links too: a browser copy is eligible for removal only after
+    // the server has acknowledged its URL, including on a retry.
+    const batch = replace?.checked ? links : newLinks;
+    let failure = "";
+    for (const [index, link] of batch.entries()) {
+      if (controller.signal.aborted) return;
+      if (accepted.has(link.url)) continue;
+      status.textContent = "Saving " + (index + 1) + " of " + batch.length + "…";
+      try {
+        await savePost(link.url);
+        accepted.add(link.url);
+      } catch (ex) {
+        failure ||= errorMessage(ex);
+      }
+    }
+    if (controller.signal.aborted) return;
+    await refreshField(true);
+    if (controller.signal.aborted) return;
+    delete form.dataset.importing;
+    for (const control of controls) control.disabled = false;
+    if (failure) {
+      status.textContent = "";
+      const remaining = batch.filter((link) => !accepted.has(link.url));
+      error.textContent = plural(remaining.length, "link") + " still to save. " + failure;
+      confirm.textContent = "Retry remaining links";
+      return;
+    }
+    if (replace?.checked) {
+      try {
+        if (persistenceProblem) throw Error("Browser storage unavailable.");
+        const latest = parseLibrary(readStoredValue(notesKey));
+        if (!persist(latest.filter((n) => originals.get(n.id) !== JSON.stringify(n)))) return;
+      } catch {
+        error.textContent = "Links saved. The browser notes could not be read for removal.";
+        return;
+      }
+    }
+    close();
+    location.hash = "field";
+    render();
+    notify(plural(batch.length, "post") + " in your Field Guide.");
+  };
 }
 
 function exporter() {
@@ -950,59 +1048,6 @@ document.addEventListener("click", async (e) => {
       download(zipFiles(vaultFiles(exportNotes())), "Amarre-vault.zip");
       notify("Your Markdown export is ready.");
       return;
-    case "confirm-import": {
-      const form = element<ReaderForm>("#import-form");
-      if (form.dataset.reading) return;
-      form.dataset.reading = "1";
-      const batch = pending.map((n) => ({ ...n }));
-      const controller = new AbortController();
-      form.cancelReader = () => controller.abort();
-      const fetchMissing = form.querySelector<HTMLInputElement>("#read-missing")?.checked;
-      for (const control of form.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement
-      >('input,textarea,button:not([data-action="close"])'))
-        control.disabled = true;
-      if (fetchMissing) {
-        const progress = element("#import-progress", form);
-        progress.textContent = "Reading post links…";
-        await enrichLinks(batch, controller.signal, (done, total) => {
-          progress.textContent = "Read " + done + " of " + total + " links…";
-        });
-        if (controller.signal.aborted || !form.isConnected) return;
-      }
-      const existing = new Set(libraryNotes().map((n) => urlKey(n.url)));
-      const supplied = topicsFrom(
-        document.querySelector<HTMLInputElement>("#import-topics")?.value || "",
-      );
-      const known = topicGraph(notes).topics.map((t) => t.name);
-      const add = [];
-      for (const n of batch) {
-        const key = urlKey(n.url);
-        if (existing.has(key)) continue;
-        existing.add(key);
-        n.topics = topicsFrom(
-          [...n.topics, ...suggestedTopics(n.body, known), ...supplied].join(","),
-        );
-        add.push(n);
-      }
-      const unread = fetchMissing ? add.filter((n) => !n.body).length : 0;
-      notes.unshift(...add);
-      const saved = persist();
-      close();
-      q = "";
-      filter = "All sources";
-      sort = "Recent first";
-      location.hash = "library";
-      render();
-      if (saved)
-        notify(
-          "Imported " +
-            plural(add.length, "save") +
-            "." +
-            (unread ? " " + plural(unread, "link") + " saved without readable text." : ""),
-        );
-      return;
-    }
   }
 });
 document.addEventListener("keydown", (e) => {
@@ -1019,7 +1064,7 @@ document.addEventListener("input", (e) => {
     element("#results").innerHTML = libraryResults();
   }
   if (e.target.name === "messages") {
-    pending = [];
+    element<HTMLInputElement>("#import-file").value = "";
     element("#import-preview").innerHTML = "";
     element('#import-form button[type="submit"]').hidden = false;
   }
@@ -1140,40 +1185,17 @@ document.addEventListener("submit", async (e) => {
     render();
     if (saved) notify(old ? "Note updated." : "Post saved to your library.");
   }
-  if (form.id === "import-form") {
-    pending = [];
-    element("#import-preview").innerHTML = "";
+  if (form.id === "import-form" && !form.dataset.importing) {
+    element("#import-preview", form).replaceChildren();
+    const preview = element<HTMLButtonElement>('button[type="submit"]', form);
     try {
-      const all = importMessages(String(data.get("messages"))),
-        existing = new Set(libraryNotes().map((n) => urlKey(n.url)));
-      pending = all.filter((n) => !existing.has(urlKey(n.url)));
-      const known = topicGraph(notes).topics.map((t) => t.name);
-      for (const n of pending) {
-        n.topics = suggestedTopics(n.body, known);
-      }
-      if (!all.length) throw Error("No Instagram post, reel, or X status links were found.");
-      if (!pending.length) throw Error("These posts are already in your library.");
-      element("#import-preview").innerHTML =
-        '<div class="import-summary"><strong>' +
-        plural(pending.length, "new save") +
-        "</strong><p>" +
-        plural(all.length - pending.length, "existing post") +
-        " skipped. Links without readable text can be annotated in your library.</p><ul>" +
-        pending
-          .slice(0, 4)
-          .map((n) => "<li>" + esc(n.title) + "</li>")
-          .join("") +
-        "</ul>" +
-        (readerAvailable && pending.some((n) => !n.body)
-          ? '<label class="read-option"><input id="read-missing" type="checkbox" checked> Read posts that have no accompanying text</label><p id="import-progress" role="status"></p>'
-          : "") +
-        '<label>Topics for all imported posts<input id="import-topics" placeholder="e.g. Learning, Attention"></label><button type="button" class="primary" data-action="confirm-import">Import ' +
-        plural(pending.length, "save") +
-        "</button></div>";
-      element<HTMLButtonElement>('button[type="submit"]', form).hidden = true;
+      const file = element<HTMLInputElement>("#import-file", form).files?.[0];
+      const links = importMessages(String(data.get("messages")), /\.json$/i.test(file?.name ?? ""));
+      previewSlackImport(form, links);
+      preview.hidden = true;
     } catch (ex) {
       err.textContent = errorMessage(ex);
-      element<HTMLButtonElement>('button[type="submit"]', form).hidden = false;
+      preview.hidden = false;
     }
   }
 });

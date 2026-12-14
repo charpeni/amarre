@@ -74,3 +74,56 @@ test("fresh libraries are empty and only untouched legacy starters are hidden", 
     assert.deepEqual(parseLibrary(JSON.stringify([edited])), [edited]);
   }
 });
+
+test("Slack DMs yield one canonical link per post without copying the conversation", async () => {
+  const { importMessages } = await import(
+    new URL("../../webapp/dist/knowledge.js", import.meta.url).href
+  );
+  const messages = `[10:42 AM] Mira: Don't use this as a title or #topic.
+<https://mobile.twitter.com/alice/status/123/photo/1?s=20|look at this> and (instagram.com/reels/abc/?igsh=1).
+My follow-up: https://x.com/i/web/status/123,https://x.com/bob/status/456.
+https://example.org, x.com/settings, https://notx.com/bob/status/999
+https://www.instagram.com/reel/abc/ — a repeat`;
+  assert.deepEqual(importMessages(messages), [
+    { source: "X", url: "https://x.com/alice/status/123" },
+    { source: "Instagram", url: "https://www.instagram.com/reel/abc/" },
+    { source: "X", url: "https://x.com/bob/status/456" },
+  ]);
+});
+
+test("Slack JSON accepts message links, unfurls and rich-text blocks", async () => {
+  const { importMessages } = await import(
+    new URL("../../webapp/dist/knowledge.js", import.meta.url).href
+  );
+  const messages = [
+    {
+      text: "Mira: <https://x.com/alice/status/123|https://x.com/wrong/status/999>",
+      attachments: [
+        {
+          title: "Unrelated preview title",
+          original_url: "https://twitter.com/alice/status/123",
+          title_link: "https://instagram.com/p/first",
+          text: "Unrelated preview text",
+        },
+      ],
+      blocks: [
+        {
+          type: "rich_text",
+          elements: [
+            { elements: [{ type: "link", url: "https://instagram.com/share/reel/second" }] },
+          ],
+        },
+      ],
+      metadata: { url: "https://x.com/ignored/status/789" },
+    },
+  ];
+  const expected = [
+    { source: "X", url: "https://x.com/alice/status/123" },
+    { source: "Instagram", url: "https://www.instagram.com/p/first/" },
+    { source: "Instagram", url: "https://www.instagram.com/share/reel/second/" },
+  ];
+  assert.deepEqual(importMessages(JSON.stringify({ messages }), true), expected);
+  assert.deepEqual(importMessages(JSON.stringify(messages)), expected);
+  assert.throws(() => importMessages("[invalid", true), /JSON file could not be read/);
+  assert.throws(() => importMessages('{"channels":[]}', true), /list of messages/);
+});
