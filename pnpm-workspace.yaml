@@ -1,6 +1,7 @@
 packages:
   - packages/*
 overrides:
+  "obsidian>moment": 2.31.0
   "@astrojs/compiler-rs": 0.5.2
 allowBuilds:
   esbuild: true

@@ -58,3 +58,7 @@ jobs:
 
       - name: Run ${{ matrix.name }}
         run: pnpm run ${{ matrix.script }}
+
+      - name: Exercise the installed CLI in Chrome
+        if: matrix.script == 'package:cli'
+        run: pnpm smoke:cli

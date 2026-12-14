@@ -77,6 +77,7 @@
 !packages/tooling/proxmox/start-service.sh
 !packages/tooling/proxmox/update.sh
 !packages/tooling/release-files.ts
+!packages/tooling/smoke-cli.ts
 !packages/tooling/tsconfig.json
 !packages/webapp/build.ts
 !packages/webapp/package.json

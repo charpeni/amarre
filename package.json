@@ -16,6 +16,7 @@
     "build:site": "pnpm run build:website",
     "build:app": "pnpm --filter @amarre/server --filter @amarre/webapp --filter @amarre/ocr --filter @amarre/obsidian run build && node packages/tooling/package-source.ts plugin source",
     "package:cli": "pnpm run build:app && node packages/tooling/package-source.ts cli",
+    "smoke:cli": "node packages/tooling/smoke-cli.ts",
     "package:portable": "pnpm run build:app && node packages/tooling/offline.ts && node packages/tooling/package-source.ts portable",
     "typecheck": "pnpm -r --if-present run typecheck",
     "lint": "oxlint --deny-warnings .",

@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -25,6 +25,7 @@ jobs:
 
       - run: pnpm check
       - run: pnpm package:cli
+      - run: pnpm smoke:cli
 
       - name: Verify the release tag against the packed manifest
         shell: bash
