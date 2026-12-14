@@ -66,6 +66,8 @@ Select **Disconnect ChatGPT account** to remove the local credentials and reques
 
 Speech transcription starts **Off**. You can use either transcriber with any summary provider.
 
+In Amarre 0.2.0 and later, switching speech off stops new audio uploads, including remaining clips in a post already being processed. Requests already sent can finish. If you change providers during processing, reprocess the entry to use the new settings.
+
 - **Local · Whisper** transcribes audio on your server. Choose **Download Whisper** to install the 148 MB model, or use an existing copy.
 - **ElevenLabs · Scribe** sends the audio track to ElevenLabs using your speech-to-text API key. [ElevenLabs transcription and retention](https://elevenlabs.io/docs/api-reference/speech-to-text/convert)
 

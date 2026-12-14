@@ -3,7 +3,7 @@ title: Privacy policy
 description: Where Amarre keeps your collection, who receives a post when you save it, and what happens when you visit amarre.link.
 ---
 
-Last updated December 1, 2026.
+Last updated December 14, 2026.
 
 Amarre runs on your computer or on a server you choose. Your browser and CLI work with that collection. The Amarre project operates the public website at amarre.link. Saving a post does not send it to that website or to the project maintainers.
 
@@ -15,7 +15,9 @@ Your server keeps the original link, author when available, pasted text, transcr
 
 A paired browser uses a session cookie to reach your server. Notes written as browser-only notes and review progress use browser storage. The app does not send usage analytics or crash reports to the Amarre project.
 
-When you open an X note, your browser connects to X to display the original post. X receives your IP address and the post ID. Amarre requests X’s do-not-track embed setting. Browsing the Field Guide list does not load these embeds.
+In Amarre 0.2.0 and later, the Field Guide and Library send your search terms to your Amarre server to find matches in source text. Browser-only note contents stay in that browser. When you import from Slack, your browser sends the selected post links to your server and keeps the surrounding conversation on your device.
+
+When you open an X note in these versions, your browser connects to X to display the original post. X receives your IP address and the post ID. Amarre requests X’s do-not-track embed setting. Browsing the Field Guide list does not load these embeds.
 
 ## Summaries and speech
 
@@ -30,7 +32,11 @@ Provider keys and sign-in tokens are stored in private files on your host. Model
 
 Pairing gives a device access to the shared collection. You can revoke a browser or vault and rotate a private inbox address under **Paired devices**. Obsidian sync writes notes into the vault you connect. A vault sync service or backup service you enable may receive its own copy.
 
-A collection export contains readable notes and source evidence. A database backup also contains pairing information. You control where those files go and how long you keep them. Individual server entries currently stay in the collection. To remove an entire installation’s collection, stop Amarre and remove its data directory or collection volume. Clear site data on each browser to remove browser-only notes. Exports, vault files, backups and copies held by providers have their own lifetimes. [Data locations](/docs/desktop/#keep-your-collection) · [Backups and device access](/docs/operations/)
+A collection export contains readable notes and source evidence. A database backup also contains pairing information and any entries in Trash. You control where those files go and how long you keep them.
+
+In Amarre 0.2.0 and later, moving an entry to Trash hides it from the collection and excludes it from exports. It stays on your server until you restore or permanently delete it under **Trash and Slack imports**. Deleting a server entry leaves any Obsidian files and browser-only copies in place.
+
+To remove an entire installation’s collection, stop Amarre and remove its data directory or collection volume. Clear site data on each browser to remove browser-only notes. Exports, vault files, backups and copies held by providers have their own lifetimes. [Data locations](/docs/desktop/#keep-your-collection) · [Backups and device access](/docs/operations/)
 
 ## Visiting amarre.link
 

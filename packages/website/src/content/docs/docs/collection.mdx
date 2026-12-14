@@ -3,9 +3,11 @@ title: Find a saved post
 description: Search your notes, check a summary against the original post and find related notes on the map.
 ---
 
+**Version note** — Shared search, link-only Slack imports, embedded X posts and Trash require Amarre 0.2.0 or later. On 0.1.0, Slack imports create browser-only notes and you can open X posts on the original site.
+
 ## Find a post
 
-The field guide groups posts by the day you saved them, in your local time zone. Tap **Search** and enter a few words from the title, caption, transcript or summary. You can also search by source or topic. Tap **Cancel** or press Escape to return to the list.
+The field guide groups posts by the day you saved them, in your local time zone. Tap **Search** and enter a few words you remember. The Field guide and Library look for all the words, even across the title, link, author, topics, summary, takeaways, recall question and source text. Exact phrases rank first. A short passage shows where the match came from. Tap **Cancel** or press Escape to return to the list.
 
 Captured links appear in the Field guide, Library, and Learning desk as soon as you save them. The Field guide shows the author beside the platform when the post provides one. Once Amarre reads the post, its topics connect it to the knowledge map and its recall question becomes available for review.
 
@@ -17,13 +19,17 @@ The status under the title updates while Amarre reads the post. You can keep the
 
 Open the **Field guide menu** (•••) to paste a link or filter the list by topic. Sharing the same post twice gives you one entry.
 
-A saved server entry stays in the collection. You can remove individual browser-only notes. If you delete a synced note in Obsidian, Amarre recreates it on the next sync.
-
 ## Import links from Slack
 
 In **Library → Import from Slack**, paste your DMs or choose a Slack JSON or text file. The preview lists distinct Instagram and X post links. Amarre saves each link to the Field Guide and reads the original post for its title and summary. The conversation stays in your browser.
 
-To clean up an older import, paste the same messages in the browser you used before. In the preview, you can choose to remove matching browser notes once their links are saved to the Field Guide. This also removes hand-written browser notes with those links, including their edits and review history. Leave the option unchecked to keep them.
+To clean up an older import, paste the same messages in the browser you used before. Choose to review matching browser notes after import. Only unchanged notes with a ready Field Guide entry qualify. Choose **Check again** as posts finish processing. Use **Export Markdown** to keep a copy before choosing **Remove browser notes**. This also removes edits and review history, even for hand-written notes. Closing the review keeps the remaining copies.
+
+## Remove or restore a post
+
+In a browser paired with the host code, open an entry and choose **Move to Trash**. Select **Undo** right away, or open **Field guide menu → Trash and Slack imports** to restore or permanently delete it later. You can also move all new posts from one Slack import to Trash. Existing saves and posts currently processing stay in the collection.
+
+Trash keeps the note and evidence on your host until you permanently delete them. Trashed posts disappear from paired devices, search, collection exports and sync. Restoring a queued post resumes processing. Existing Obsidian files and browser-only notes stay where they are.
 
 ## Check the source
 
@@ -41,7 +47,7 @@ To correct or remove pasted evidence, edit **Additional source text** and choose
 
 If you leave the source text untouched, Amarre uses the latest version saved on any device. If two devices change it, the second device gets a conflict message and keeps its draft open.
 
-Amarre refreshes the caption and each attachment’s transcript and on-screen text separately. If one video in a carousel is unavailable, its saved evidence stays in the entry. Older evidence without an attachment identifier stays available when Amarre can’t match it to a new reading.
+Amarre refreshes the caption and each attachment’s transcript and on-screen text separately. If X returns only a preview, Amarre keeps the previous full text for the summary. If one video in a carousel is unavailable, its saved evidence stays in the entry. Older evidence without an attachment identifier stays available when Amarre can’t match it to a new reading.
 
 ## Follow a connection
 
@@ -62,6 +68,6 @@ amarre import my-collection.json
 
 Both commands use the app’s usual data directory, including an `AMARRE_DATA` override. They work while the app is running or stopped. Export to a new filename each time. For a web import over 32 MiB, use the CLI. With a source checkout, use `./run-local.sh export my-collection.json` or `./run-local.sh import my-collection.json`.
 
-The file includes post links, authors, notes, edits, topics, source evidence, pasted text and saved dates. Entry IDs travel with new posts, so links from Obsidian still work. Import adds missing posts and reports how many were skipped because they already exist. An invalid file or a conflicting ID leaves the destination entries unchanged. A job that was pending when exported waits for you to reprocess it.
+The file includes post links, authors, notes, edits, topics, source evidence, pasted text and saved dates. Entry IDs travel with new posts, so links from Obsidian still work. Import adds missing posts and reports how many were skipped because they already exist. An invalid file or a conflicting ID leaves the destination entries unchanged. The import reports how many jobs were unfinished. Open those entries and choose **Reprocess entry** to continue. Importing a collection never starts a provider request.
 
 Keep the file private. Browser-only learning desk notes and review progress stay in the browser. Pairings, provider keys, model files and host settings stay with the installation. For disaster recovery on the same host, see [Backups and troubleshooting](/docs/operations/).
