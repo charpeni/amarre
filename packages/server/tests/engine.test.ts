@@ -80,8 +80,15 @@ test("ElevenLabs receives the extracted audio with its own key", async (t) => {
     checked = true;
     return Response.json({ text: "Words" });
   });
-  assert.equal(await transcribe(settings.current(), file), "Words");
+  const initial = settings.current();
+  assert.equal(await transcribe(initial, file, settings), "Words");
   assert.ok(checked);
+  checked = false;
+  await settings.save({ provider: "local", speech: "off" });
+  await assert.rejects(transcribe(initial, file, settings), /settings changed/);
+  await settings.save({ provider: "local", speech: "elevenlabs", speechKey: "different-key" });
+  await assert.rejects(transcribe(initial, file, settings), /settings changed/);
+  assert.equal(checked, false);
 });
 
 test("worker retries a locked final write without rerunning inference", async (t) => {

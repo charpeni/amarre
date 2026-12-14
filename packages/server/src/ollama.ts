@@ -47,6 +47,7 @@ async function request(
   path: string,
   body?: JsonObject,
   timeout = 10000,
+  beforeSend?: () => void,
 ): Promise<JsonObject> {
   const url = new URL(ollamaUrl(server));
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
@@ -109,6 +110,13 @@ async function request(
               socket.once(url.protocol === "https:" ? "secureConnect" : "connect", () => {
                 clearTimeout(connectTimer);
                 if (req.destroyed) return;
+                try {
+                  beforeSend?.();
+                } catch (error) {
+                  req.destroy();
+                  reject(error);
+                  return;
+                }
                 sent = true;
                 req.end(JSON.stringify(body));
               });
@@ -159,6 +167,7 @@ export async function ollamaSummary(
   instructions: string,
   source: string,
   schema: JsonObject,
+  checkSettings: () => void,
 ) {
   await checkModel(url, model);
   const reply = await request(
@@ -176,6 +185,7 @@ export async function ollamaSummary(
       options: { temperature: 0.1, num_predict: 600 },
     },
     900000,
+    checkSettings,
   );
   if (reply.done && reply.done_reason !== "length") return JSON.parse(reply.message.content);
   throw new AppError("Ollama returned an incomplete field note.");

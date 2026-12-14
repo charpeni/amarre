@@ -133,6 +133,7 @@ export interface Post {
   hasDescriptions: boolean;
   assets?: Asset[];
   video?: boolean;
+  partialText?: boolean;
   warnings?: string[];
 }
 
@@ -318,10 +319,15 @@ async function xPost(code: string, url: string, include: boolean) {
         video,
         include,
       );
-      if (data.note_tweet && !data.note_tweet.text)
+      if (
+        (data.note_tweet && !data.note_tweet.text) ||
+        (data.truncated && !data.note_tweet?.text)
+      ) {
+        post.partialText = true;
         post.warnings = [
           "X provided an excerpt of this long post. The original may contain additional details.",
         ];
+      }
       return post;
     }
   } catch (e) {
@@ -337,7 +343,7 @@ async function xPost(code: string, url: string, include: boolean) {
   );
   if (typeof data?.html !== "string")
     throw new AppError("X did not return readable post text.", 422);
-  return result(
+  const preview = result(
     url,
     embed(data.html, "X").caption,
     typeof data.author_url === "string"
@@ -350,6 +356,11 @@ async function xPost(code: string, url: string, include: boolean) {
     false,
     include,
   );
+  return {
+    ...preview,
+    partialText: true,
+    warnings: ["X returned a preview. Some text or media may be missing."],
+  };
 }
 
 export async function readPost(raw: unknown, include = false): Promise<Post> {

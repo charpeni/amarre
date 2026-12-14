@@ -170,14 +170,15 @@ export async function providerSummary(
   instructions: string,
   source: string,
   schema: JsonObject,
+  checkSettings: () => void,
 ) {
   if (c.provider === "chatgpt") {
     if (!c.background_consent)
       throw new AppError("Allow background summaries in Summary settings.");
-    return plan.summary(c.model, instructions, source, schema, c.plan_account);
+    return plan.summary(c.model, instructions, source, schema, c.plan_account, checkSettings);
   }
   if (c.provider === "ollama")
-    return ollamaSummary(c.ollama_url, c.model, instructions, source, schema);
+    return ollamaSummary(c.ollama_url, c.model, instructions, source, schema, checkSettings);
   const headers = { authorization: "Bearer " + c.key };
   const model = c.model;
   if (c.provider === "opencode-go") {

@@ -60,6 +60,7 @@
 !packages/server/tests/ocr.test.ts
 !packages/server/tests/providers.test.ts
 !packages/server/tests/reload.test.ts
+!packages/server/tests/speech.test.ts
 !packages/server/tsconfig.json
 !packages/server/tsconfig.tests.json
 !packages/tooling/build-engines.sh

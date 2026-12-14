@@ -277,8 +277,10 @@ export class ChatGPT {
     source: string,
     schema: JsonObject,
     client: string,
+    checkSettings: () => void,
   ) {
     const token = await this.access(client);
+    checkSettings();
     try {
       const stream = await requestText(
         resource + "/responses",

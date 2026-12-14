@@ -10,6 +10,7 @@ import { once } from "node:events";
 import { generateKeyPair, SignJWT, exportJWK } from "jose";
 import { Settings } from "#server/providers";
 import { makeEntry } from "#server/analysis";
+import { merge } from "#server/sync";
 import { application } from "#server/server";
 import { checkedFetch, readPost, identify, mediaHost } from "#server/reader";
 import { checkModel, ollamaUrl, ollamaModels, privateAddress } from "#server/ollama";
@@ -54,6 +55,67 @@ function prepare(s: Settings) {
     async () => post,
   );
 }
+
+test("an X preview cannot replace complete text but a shorter complete edit can", async (t) => {
+  const { settings } = context(t);
+  await settings.save({ provider: "glm", key: "test-key" });
+  let mode = "fallback";
+  let input = "";
+  intercept(t, (url, init) => {
+    if (url.startsWith("https://api.z.ai/")) {
+      input = JSON.parse(String(init.body)).messages.at(-1).content;
+      return Response.json({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(card) } }],
+      });
+    }
+    if (url.startsWith("https://publish.twitter.com/"))
+      return Response.json({
+        html: '<blockquote class="twitter-tweet"><p>Preview…</p></blockquote>',
+      });
+    if (mode === "fallback") return new Response(null, { status: 503 });
+    return Response.json({
+      id_str: "123",
+      text: "Edited",
+      ...(mode === "partial" ? { note_tweet: {} } : {}),
+    });
+  });
+  const old = { kind: "Post text", text: "A complete post with an important detail." };
+  const read = () => makeEntry(post.url, "", async () => {}, settings, readPost, [old]);
+  for (mode of ["fallback", "partial"]) {
+    const next = await read();
+    assert.match(input, /important detail/);
+    assert.match(next.warnings.join(" "), /kept the previously saved/);
+    assert.deepEqual(merge({ evidence: [old] }, next).evidence, [old]);
+  }
+  mode = "complete";
+  const next = await read();
+  assert.doesNotMatch(input, /important detail/);
+  assert.deepEqual(merge({ evidence: [old] }, next).evidence, [
+    { kind: "Post text", text: "Edited" },
+  ]);
+});
+
+test("a change of provider during processing does not send evidence to either provider", async (t) => {
+  const { settings } = context(t);
+  let calls = 0;
+  intercept(t, () => {
+    calls++;
+    return Response.json({});
+  });
+  await settings.save({ provider: "openai", key: "test-key" });
+  const next = await makeEntry(
+    post.url,
+    "",
+    async () => {},
+    settings,
+    async () => {
+      await settings.save({ provider: "glm", key: "another-key" });
+      return post;
+    },
+  );
+  assert.equal(calls, 0);
+  assert.match(next.warnings.join(" "), /settings changed/);
+});
 
 test("the queue regenerates from saved evidence when the post is offline and excludes cleared pasted text", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "amarre-offline-retry-"));
@@ -206,10 +268,19 @@ test("Ollama stays on a validated local address and rechecks model locality on e
   let remote = false;
   let dropShow = false;
   let showCalls = 0;
+  let chatCalls = 0;
+  let switchDuringCheck = false;
   const server = createServer((req, res) => {
     const path = req.url;
+    if (path === "/api/chat") chatCalls++;
     if (path === "/api/show") {
       showCalls++;
+      if (switchDuringCheck) {
+        void s
+          .save({ provider: "local" })
+          .then(() => res.end(JSON.stringify({ model_info: { family: "qwen" } })));
+        return;
+      }
       if (dropShow) {
         req.resume();
         req.once("end", () => res.destroy());
@@ -257,6 +328,10 @@ test("Ollama stays on a validated local address and rechecks model locality on e
   assert.equal((await prepare(s)).method, "Local Ollama · qwen:small");
   remote = true;
   assert.equal((await prepare(s)).method, "Source excerpt");
+  switchDuringCheck = true;
+  assert.match((await prepare(s)).warnings.join(" "), /settings changed/);
+  assert.equal(chatCalls, 1);
+  switchDuringCheck = false;
   // Either address can now accept the POST. Dropping the response must not replay it.
   addresses[0] = addresses[1];
   dropShow = true;

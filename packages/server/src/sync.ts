@@ -16,6 +16,7 @@ export interface Row {
   supplied: string;
   error: string;
   replace_revision: string | null;
+  import_batch?: string | null;
 }
 
 export function excerptCard(text: string) {
@@ -154,6 +155,7 @@ export function mergeEvidence(previous: Evidence[], fresh: Evidence[], duplicate
     (old) =>
       !fresh.some((item) => {
         if (old.kind !== item.kind) return false;
+        if (old.kind === "Post text" && item.partial && !old.partial) return false;
         if (old.kind === "Transcript" || old.kind === "On-screen text") {
           // A partial read can yield one clip even when the saved text belongs to another.
           if (!old.attachmentId) return normalized(old.text) === normalized(item.text);
@@ -163,6 +165,12 @@ export function mergeEvidence(previous: Evidence[], fresh: Evidence[], duplicate
       }),
   );
   for (const item of fresh) {
+    if (
+      item.kind === "Post text" &&
+      item.partial &&
+      retained.some((old) => old.kind === item.kind && !old.partial)
+    )
+      continue;
     if (item.partial && item.attachmentId) {
       const index = retained.findIndex(
         (old) => old.kind === item.kind && old.attachmentId === item.attachmentId,

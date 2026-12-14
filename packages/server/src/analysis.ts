@@ -76,7 +76,7 @@ function commandMissing(error: unknown) {
 const missingFFmpeg =
   "Install FFmpeg (ffmpeg and ffprobe) on the Amarre host, then retry this entry.";
 
-export async function transcribe(config: Config, wav: string) {
+export async function transcribe(config: Config, wav: string, settings: Settings) {
   if (config.speech === "elevenlabs") {
     try {
       const form = new FormData();
@@ -87,6 +87,8 @@ export async function transcribe(config: Config, wav: string) {
         new Blob([new Uint8Array(await readFile(wav))], { type: "audio/wav" }),
         "audio.wav",
       );
+      // Recheck after reading the file, immediately before the first outbound call.
+      if (!sameSpeech(config, settings.current())) throw new AppError(speechChanged);
       const reply = JSON.parse(
         await requestText(
           "https://api.elevenlabs.io/v1/speech-to-text",
@@ -96,7 +98,8 @@ export async function transcribe(config: Config, wav: string) {
         ),
       );
       return reply.text.trim();
-    } catch {
+    } catch (error) {
+      if (error instanceof AppError && error.message === speechChanged) throw error;
       throw new AppError(
         "ElevenLabs could not transcribe this clip. Check the key and speech quota.",
       );
@@ -230,10 +233,17 @@ export async function readScreenText(
   return { evidence, warnings };
 }
 
-export async function extractMedia(
+const speechChanged = "Transcription settings changed. Retry to transcribe with the new settings.";
+
+function sameSpeech(before: Config, now: Config) {
+  return before.speech === now.speech && before.speech_key === now.speech_key;
+}
+
+async function extractMedia(
   assets: Asset[],
   stage: Stage,
   config: Config,
+  settings: Settings,
   evidence: Evidence[],
   warnings: string[],
 ) {
@@ -284,7 +294,9 @@ export async function extractMedia(
             logFailure("Inspect video streams", error);
             if (commandMissing(error)) warnings.push(missingFFmpeg);
           }
-          if (config.speech !== "off" && hasAudio !== false) {
+          if (hasAudio !== false && !sameSpeech(config, settings.current())) {
+            warnings.push(speechChanged);
+          } else if (config.speech !== "off" && hasAudio !== false) {
             await stage("Transcribing audio");
             const wav = join(dir, i + ".wav");
             let audio = false;
@@ -305,7 +317,7 @@ export async function extractMedia(
             }
             if (audio) {
               try {
-                const text = await transcribe(config, wav);
+                const text = await transcribe(config, wav, settings);
                 if (text) evidence.push({ kind: "Transcript", attachmentId, text });
                 else warnings.push("No speech was recognized in an audio track on this read.");
               } catch (e) {
@@ -479,6 +491,7 @@ export async function makeEntry(
   savedEvidence: Evidence[] = [],
 ) {
   const warnings: string[] = [];
+  const c = settings.current();
   // A retry form may have cleared the pasted text. Only 'supplied' is authoritative.
   const retained = savedEvidence.filter((e) => e.kind !== "Your source text");
   let post: Post;
@@ -491,14 +504,23 @@ export async function makeEntry(
   }
   warnings.push(...(post.warnings ?? []));
   const evidence: Evidence[] = [];
-  if (post.body) evidence.push({ kind: "Post text", text: post.body });
+  if (post.body) {
+    evidence.push({
+      kind: "Post text",
+      text: post.body,
+      ...(post.partialText ? { partial: true } : {}),
+    });
+    if (post.partialText && retained.some((item) => item.kind === "Post text" && !item.partial))
+      warnings.push(
+        "Amarre kept the previously saved post text because this reading was incomplete.",
+      );
+  }
   if (supplied.trim()) evidence.push({ kind: "Your source text", text: supplied.trim() });
-  const config = settings.current();
   const assets = post.assets ?? [];
   if (assets.length > 8) warnings.push("Media analysis covers the first eight attachments.");
   if (assets.length)
     try {
-      await extractMedia(assets, stage, config, evidence, warnings);
+      await extractMedia(assets, stage, c, settings, evidence, warnings);
     } catch (e) {
       logFailure("Read post media", e);
       warnings.push("The local media reader was unavailable.");
@@ -506,16 +528,30 @@ export async function makeEntry(
   const forSummary = mergeEvidence(retained, evidence);
   if (!forSummary.length)
     throw new AppError("No readable content was available. Add source text and retry this entry.");
-  const c = settings.current(),
-    local = c.provider === "local",
+  const local = c.provider === "local",
     label = labels[c.provider];
   await stage(local ? "Summarizing locally" : "Summarizing with " + label);
+
+  function checkSummarySettings() {
+    const current = settings.current();
+    if (
+      current.provider !== c.provider ||
+      current.key !== c.key ||
+      current.model !== c.model ||
+      current.ollama_url !== c.ollama_url ||
+      current.plan_account !== c.plan_account ||
+      current.background_consent !== c.background_consent
+    )
+      throw new AppError("Summary settings changed. Retry to use the new provider.");
+  }
+
   let card;
   try {
+    checkSummarySettings();
     const source = excerpt(forSummary, local ? 5400 : 24000, local);
     const out = local
       ? await qwen(source, c.model)
-      : await providerSummary(c, settings.plan, instructions, source, schema);
+      : await providerSummary(c, settings.plan, instructions, source, schema, checkSummarySettings);
     card = fieldCard(
       out,
       source,
